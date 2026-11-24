@@ -6,7 +6,7 @@ The repo has two Quarkus applications:
 
 | Module | What it is |
 |---|---|
-| `mole` | One SWT window. Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
+| `mole` | One AWT window (with the Quarkiverse `quarkus-desktop-awt` extension). Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
 | `controller` | A picocli CLI (`moles`) that works out the tile layout and spawns one mole process per tile. |
 
 ## Build
@@ -17,7 +17,9 @@ The repo has two Quarkus applications:
 ./mvnw package -Dnative -pl mole   # native mole only (the controller can stay on the JVM)
 ```
 
-Native builds need [Mandrel](https://github.com/graalvm/mandrel/releases) or GraalVM for JDK 25.0.4 or newer. The easiest way is [mise](https://mise.jdx.dev): `mise.toml` pins Mandrel 25.0.5, so in this directory `mise install` fetches it and sets `JAVA_HOME`, which is all Quarkus needs. (Run `mise trust` the first time.) Without mise, point `GRAALVM_HOME` at a Mandrel or GraalVM install. CI reads the Mandrel version from `mise.toml` too.
+Native builds need [GraalVM Community 25 Innovation](https://github.com/graalvm/graalvm-ce-builds/releases) (GraalVM 25.1 or newer), because native AWT on macOS needs it; Mandrel and GraalVM 25.0.x would do on Linux and Windows. The easiest way is [mise](https://mise.jdx.dev): `mise.toml` pins GraalVM Community Innovation 5 (JDK 25.0.5.0.3), so in this directory `mise install` fetches it and sets `JAVA_HOME`, which is all Quarkus needs. (Run `mise trust` the first time.) Without mise, point `GRAALVM_HOME` at a GraalVM install. CI reads the GraalVM version from `mise.toml` too.
+
+Quarkus comes from the core `io.quarkus:quarkus-bom` 4.0.0, as `quarkus-desktop-awt` needs Quarkus 4.0.0 and the 4.0.0 platform BOM isn't out yet.
 
 `scripts/smoke-test.sh` checks a native build end to end: the native controller launches a grid of native moles, every window must appear, a mole that closes must be replaced, and stopping the controller must close them. It needs an X display and `xwininfo`; on a headless Linux box, run it as `xvfb-run scripts/smoke-test.sh`.
 
@@ -47,9 +49,17 @@ This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM
 
 Then launch with `--mode LEYDEN`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--mode JVM` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
 
-Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb): JVM 5.8 s, Leyden 3.7 s, native 1.4 s. A single mole paints in about 220 ms on the JVM, 120 ms with Leyden and 70 ms native.
+Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb):
 
-JVM moles are started to paint as soon as they can. The controller runs them with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData` (a mole is too short-lived for the optimising compiler to pay off), and the Leyden training run uses the same options, so the cache matches. The build also leaves the signatures out of the SWT jars, so the JVM doesn't check them every time a mole starts. Together these took the JVM fill time down from 8.0 s, and Leyden's from 5.3 s.
+| Mole | Fills the screen in | One mole paints in |
+|---|---|---|
+| JVM | 5.5–6.7 s | 225–270 ms |
+| Leyden | 2.6–2.8 s | 123–132 ms |
+| Native | 0.4–0.5 s | about 20 ms |
+
+JVM moles are started to paint as soon as they can. The controller runs them with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData` (a mole is too short-lived for the optimising compiler to pay off), and the Leyden training run uses the same options, so the cache matches.
+
+The moles used to be SWT windows. AWT makes little difference on the JVM, but a native AWT mole paints about three times as fast as a native SWT one, which had to start GTK: with SWT, the screen filled in 5.8 s on the JVM, 3.7 s with Leyden and 1.4 s native.
 
 ### Mole apocalypse
 
@@ -86,11 +96,11 @@ If a native mole has been built, it's used automatically. Use `--mode JVM`, `--m
 
 Stopping the controller (Ctrl-C) closes every mole it started. A mole that exits with an error within a second of launch isn't replaced, so a broken build doesn't relaunch forever.
 
-JVM moles on macOS each get a Dock icon, because the `java` launcher isn't an app bundle; native moles don't. Set `MOLE_MACOS_HIDE_DOCK_ICON_AFTER_LAUNCH=true` before starting the controller to hide JVM moles' icons once they've started; each one still flashes up briefly.
+JVM moles on macOS each get a Dock icon, because the `java` launcher isn't an app bundle; native moles don't. Set `MOLE_MACOS_HIDE_DOCK_ICON=true` before starting the controller to keep JVM moles out of the Dock too.
 
 Notes:
-- SWT is not compatible with dev mode on Mac.
-- On macOS, JVM moles are started with `-XstartOnFirstThread`; the controller adds this for you.
-- On macOS, moles stay out of the Dock and don't steal focus. Native moles get this from an Info.plist embedded at build time (the `macos` profile in `mole/pom.xml`). JVM moles can't embed one, so each briefly shows a Dock icon and takes focus as it starts.
+- On macOS, native moles stay out of the Dock and don't steal focus, thanks to an Info.plist embedded at build time (the `macos` profile in `mole/pom.xml`).
+- The AWT moles haven't been tried on macOS yet. Native AWT on macOS needs GraalVM 25.1 or newer (pinned in `mise.toml`) and the Xcode Command Line Tools.
 - Moles float above other windows, and a click on one registers even when another app is active.
-- On Linux under Wayland, apps can't position their own windows. Run with `GDK_BACKEND=x11`.
+- On Linux, AWT always talks to X11, so under Wayland the moles run through XWayland.
+- Native moles need the AWT libraries (`lib*.so` on Linux, `lib*.dylib` on macOS) that the build puts next to the executable. On Linux they also need the system's X11 libraries; the [quarkus-desktop-awt docs](https://docs.quarkiverse.io/quarkus-desktop/dev/awt.html) list them.

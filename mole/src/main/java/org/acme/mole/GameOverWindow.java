@@ -1,20 +1,24 @@
 package org.acme.mole;
 
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.PaintEvent;
-import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.Font;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.Shell;
+import java.awt.Canvas;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Window;
 
 /**
  * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the controller is stopped.
  * <p>
- * SWT can only make a whole window see-through, text included, so this is two windows. A very transparent overlay
- * covers the screen, so the moles show through it, and it swallows the player's clicks. A solid card in the middle
- * carries the text, so it stays readable. Neither can be closed by clicking or by the window system: players clicking
+ * Making a window see-through makes its text see-through too, so this is two windows. A very transparent overlay
+ * covers the screen, so the moles show through it, and it swallows the player's clicks. A solid card in the middle,
+ * owned by the overlay so it stays on top of it, carries the text, so it stays readable. Neither can be closed by
+ * clicking or by the window system (an AWT window ignores close requests unless told otherwise): players clicking
  * frantically at the last moles would dismiss it before seeing their score.
  */
 final class GameOverWindow {
@@ -24,8 +28,8 @@ final class GameOverWindow {
     private static final Color TEXT = new Color(0xFF, 0xF4, 0xE0);
     private static final String TITLE = "GAME OVER";
 
-    private final Shell overlay;
-    private final Shell card;
+    private final Frame overlay;
+    private final Window card;
     private final String score;
     private Font titleFont;
     private Font scoreFont;
@@ -35,61 +39,53 @@ final class GameOverWindow {
      *                       supports see-through windows: always on macOS, and on Linux with a compositing window
      *                       manager.
      */
-    private GameOverWindow(Display display, Rectangle screen, String score, int overlayOpacity) {
+    private GameOverWindow(Rectangle screen, String score, int overlayOpacity) {
         this.score = score;
-        overlay = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | SWT.NO_TRIM);
-        overlay.setText(TITLE);
+        overlay = new Frame(TITLE);
+        overlay.setUndecorated(true);
+        overlay.setAlwaysOnTop(true);
+        overlay.setFocusableWindowState(false);
         overlay.setBackground(BACKGROUND);
-        overlay.setAlpha(Math.clamp(overlayOpacity, 0, 100) * 255 / 100);
         overlay.setBounds(screen);
-        keepOpen(overlay);
+        GraphicsDevice device = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+        if (device.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT)) {
+            overlay.setOpacity(Math.clamp(overlayOpacity, 0, 100) / 100f);
+        }
 
-        card = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | SWT.NO_TRIM);
-        card.setText(TITLE);
+        card = new Window(overlay);
+        card.setAlwaysOnTop(true);
+        card.setFocusableWindowState(false);
         card.setBackground(BACKGROUND);
         int width = screen.width * 70 / 100;
         int height = screen.height * 40 / 100;
         card.setBounds(screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) / 2, width, height);
-        card.addPaintListener(this::paint);
-        card.addDisposeListener(e -> {
-            if (titleFont != null) {
-                titleFont.dispose();
-                scoreFont.dispose();
+        card.add(new Canvas() {
+            @Override
+            public void paint(Graphics g) {
+                GameOverWindow.this.paint((Graphics2D) g, new Rectangle(0, 0, getWidth(), getHeight()));
             }
         });
-        keepOpen(card);
     }
 
-    static void open(Display display, Rectangle screen, String score, int overlayOpacity) {
-        GameOverWindow window = new GameOverWindow(display, screen, score, overlayOpacity);
+    static void open(Rectangle screen, String score, int overlayOpacity) {
+        GameOverWindow window = new GameOverWindow(screen, score, overlayOpacity);
         // The overlay first, so the card opens on top of it
-        window.overlay.open();
-        window.card.open();
+        window.overlay.setVisible(true);
+        window.card.setVisible(true);
     }
 
-    /** Refuses requests to close, such as a keyboard shortcut; stopping the process still disposes the window. */
-    private static void keepOpen(Shell shell) {
-        shell.addListener(SWT.Close, event -> event.doit = false);
-    }
-
-    private void paint(PaintEvent event) {
-        GC gc = event.gc;
-        Rectangle area = card.getClientArea();
+    private void paint(Graphics2D g, Rectangle area) {
         if (titleFont == null) {
-            Display display = card.getDisplay();
-            titleFont = Text.fit(display, gc, TITLE, area.width * 90 / 100, area.height * 55 / 100, SWT.BOLD);
-            scoreFont = Text.fit(display, gc, score, area.width * 85 / 100, area.height * 16 / 100, SWT.NORMAL);
+            titleFont = Text.fit(g, TITLE, area.width * 90 / 100, area.height * 55 / 100, Font.BOLD);
+            scoreFont = Text.fit(g, score, area.width * 85 / 100, area.height * 16 / 100, Font.PLAIN);
         }
-        gc.setAntialias(SWT.ON);
-        gc.setTextAntialias(SWT.ON);
-        gc.setFont(titleFont);
-        int titleHeight = gc.getFontMetrics().getHeight();
-        gc.setFont(scoreFont);
-        int scoreHeight = gc.getFontMetrics().getHeight();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        int titleHeight = g.getFontMetrics(titleFont).getHeight();
+        int scoreHeight = g.getFontMetrics(scoreFont).getHeight();
         int y = area.y + (area.height - titleHeight - scoreHeight) / 2;
-        gc.setForeground(HEADLINE);
-        y = Text.drawCentred(gc, TITLE, titleFont, area, y);
-        gc.setForeground(TEXT);
-        Text.drawCentred(gc, score, scoreFont, area, y);
+        g.setColor(HEADLINE);
+        y = Text.drawCentred(g, TITLE, titleFont, area, y);
+        g.setColor(TEXT);
+        Text.drawCentred(g, score, scoreFont, area, y);
     }
 }

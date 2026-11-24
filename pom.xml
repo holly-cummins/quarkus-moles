@@ -17,9 +17,13 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
-        <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
-        <quarkus.platform.version>4.0.0.CR1</quarkus.platform.version>
-        <quarkus-desktop.version>0.2.1</quarkus-desktop.version>
+        <!--
+            The core Quarkus BOM, not the platform one (io.quarkus.platform), because quarkus-desktop-awt needs
+            Quarkus 4.0.0 and the 4.0.0 platform isn't released yet. Every extension used here is a core one.
+        -->
+        <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
+        <quarkus.platform.version>4.0.0</quarkus.platform.version>
+        <quarkus-desktop.version>1.0.0</quarkus-desktop.version>
         <skipITs>true</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
@@ -35,7 +39,7 @@
             </dependency>
             <dependency>
                 <groupId>io.quarkiverse.desktop</groupId>
-                <artifactId>quarkus-desktop-swt</artifactId>
+                <artifactId>quarkus-desktop-awt</artifactId>
                 <version>${quarkus-desktop.version}</version>
             </dependency>
         </dependencies>

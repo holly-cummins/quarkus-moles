@@ -1,2 +1,2 @@
 [tools]
-java = "mandrel-25.0.5.0-Final+java25"
+java = "graalvm-community-innovation-25.0.5.0.3"

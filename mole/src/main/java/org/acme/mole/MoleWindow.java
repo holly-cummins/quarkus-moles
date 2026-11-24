@@ -1,5 +1,22 @@
 package org.acme.mole;
 
+import java.awt.Canvas;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.EventQueue;
+import java.awt.Font;
+import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.MediaTracker;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -9,25 +26,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
-import io.quarkiverse.desktop.swt.SwtStartupEvent;
+import io.quarkiverse.desktop.awt.DesktopStartupEvent;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.PaintEvent;
-import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.Font;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
-import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.widgets.Event;
-import org.eclipse.swt.widgets.Shell;
 
 /**
- * A single mole: one window, placed where the controller tells it to be.
+ * A single mole: one AWT window, placed where the controller tells it to be.
  * Geometry arrives as system properties (e.g. {@code -Dmole.x=100}) so the
  * window can paint immediately, without waiting for any network round trip.
  * <p>
@@ -38,6 +48,7 @@ import org.eclipse.swt.widgets.Shell;
  * nothing. A mole that appears during a game, rather than at the start, makes an {@link Entrance}.
  * <p>
  * Once its window has painted, the mole prints {@value #READY} on its own line, so the controller knows it is up.
+ * When its window closes, the mole exits.
  * <p>
  * With {@code -Dmole.role=GAME_OVER}, the process shows the {@link GameOverWindow} instead of a mole.
  */
@@ -59,12 +70,11 @@ public class MoleWindow {
     Role role;
 
     /**
-     * On macOS, keep JVM moles out of the Dock too, by hiding them again once SWT has launched. Their icons still
-     * flash up as each mole starts. Off by default: a Dock full of JVM moles shows that each is its own process.
-     * Native moles never get an icon either way.
+     * On macOS, keep JVM moles out of the Dock too. Off by default: a Dock full of JVM moles shows that each is its
+     * own process. Native moles never get an icon either way, thanks to the Info.plist built into them.
      */
-    @ConfigProperty(name = "mole.macos.hide-dock-icon-after-launch", defaultValue = "false")
-    boolean hideDockIconAfterLaunch;
+    @ConfigProperty(name = "mole.macos.hide-dock-icon", defaultValue = "false")
+    boolean hideDockIcon;
 
     /**
      * Clicks the mole, as a player would, this long after it opens. The Leyden training run uses it (see the
@@ -119,7 +129,8 @@ public class MoleWindow {
     @ConfigProperty(name = "mole.spawned-at")
     Optional<Long> spawnedAtMicros;
 
-    private Shell shell;
+    private Frame frame;
+    private Canvas canvas;
     private OptionalDouble quarkusMillis = OptionalDouble.empty();
     private List<String[]> lines;
     private Font timeFont;
@@ -129,112 +140,164 @@ public class MoleWindow {
 
     void started(@Observes StartupEvent event) {
         quarkusMillis = QuarkusStartup.millisSinceBoot();
+        if (hideDockIcon) {
+            // Read when AWT starts, which is after this, before the user interface opens
+            System.setProperty("apple.awt.UIElement", "true");
+        }
     }
 
-    void open(@Observes SwtStartupEvent event) {
-        MacOs.hideFromDock();
-        if (hideDockIconAfterLaunch) {
-            MacOs.hideFromDockOnceLaunched(event.display());
-        }
+    /** Fired on the AWT event thread once Quarkus has started. */
+    void open(@Observes DesktopStartupEvent event) {
         if (role == Role.GAME_OVER) {
-            GameOverWindow.open(event.display(), new Rectangle(x, y, width, height), message.strip(), gameOverOpacity);
-            return;
+            GameOverWindow.open(new Rectangle(x, y, width, height), message.strip(), gameOverOpacity);
+        } else {
+            openMole();
         }
-        // ON_TOP: float above other apps' windows, and take a click even when this mole isn't the active app.
-        // NO_FOCUS: a new mole doesn't steal keyboard focus from whatever the user is doing.
-        int style = SWT.ON_TOP | SWT.NO_FOCUS | (borderless ? SWT.NO_TRIM : SWT.SHELL_TRIM);
-        shell = new Shell(event.display(), style);
-        shell.setText("PID " + ProcessHandle.current().pid());
-        shell.setBackground(MOLE_BROWN);
-        shell.setBounds(x, y, width, height);
-        shell.addPaintListener(this::paint);
-        shell.addDisposeListener(e -> {
-            if (timeFont != null) {
-                timeFont.dispose();
-                captionFont.dispose();
+    }
+
+    private void openMole() {
+        // Always on top: float above other apps' windows, and take a click even when this mole isn't the active app.
+        // Not focusable: a new mole doesn't steal keyboard focus from whatever the user is doing.
+        //
+        // AWT sets the window's outer bounds, title bar included, so bordered moles should fit their tiles; on Linux
+        // that depends on the window manager reporting its frame size in time.
+        frame = new Frame("PID " + ProcessHandle.current().pid());
+        frame.setUndecorated(borderless);
+        frame.setAlwaysOnTop(true);
+        frame.setFocusableWindowState(false);
+        frame.setAutoRequestFocus(false);
+        frame.setBackground(MOLE_BROWN);
+        frame.setBounds(x, y, width, height);
+        canvas = new Canvas() {
+            @Override
+            public void update(Graphics g) {
+                // Every pixel gets painted, so skip AWT's clearing to the background first, which flickers
+                paint(g);
             }
-            if (logo != null) {
-                logo.dispose();
+
+            @Override
+            public void paint(Graphics g) {
+                MoleWindow.this.paint((Graphics2D) g);
+            }
+        };
+        canvas.setBackground(MOLE_BROWN);
+        frame.add(canvas);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                close();
             }
         });
         if (target) {
             logo = loadLogo();
-            shell.setCursor(event.display().getSystemCursor(SWT.CURSOR_CROSS));
-            shell.addListener(SWT.MouseDown, e -> shell.close());
+            canvas.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+            canvas.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    close();
+                }
+            });
         }
-        shell.open();
+        frame.setVisible(true);
         if (replacement) {
-            entrance = new Entrance(entranceConfig, shell, MOLE_BROWN);
+            entrance = new Entrance(entranceConfig, canvas, MOLE_BROWN);
             entrance.start();
         }
-        autoClickAfterMillis.ifPresent(delay -> event.display().timerExec(delay, () -> {
-            if (!shell.isDisposed()) {
-                // The same listeners a real click runs; a target closes
-                shell.notifyListeners(SWT.MouseDown, new Event());
-            }
+        autoClickAfterMillis.ifPresent(delay -> Thread.ofPlatform().daemon().name("mole-auto-click").start(() -> {
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(delay));
+            // The same listeners a real click runs; a target closes
+            EventQueue.invokeLater(() -> canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED,
+                    System.currentTimeMillis(), 0, canvas.getWidth() / 2, canvas.getHeight() / 2, 1, false,
+                    MouseEvent.BUTTON1)));
         }));
     }
 
+    /** Closes the window; the mole exits once its last window has closed. */
+    private void close() {
+        frame.dispose();
+    }
+
+    /** Loads the logo before the window opens, so it is in the first paint. */
     private Image loadLogo() {
+        Image image;
         try (InputStream in = MoleWindow.class.getResourceAsStream("/quarkus-logo.png")) {
-            return new Image(shell.getDisplay(), in);
+            image = Toolkit.getDefaultToolkit().createImage(in.readAllBytes());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        MediaTracker tracker = new MediaTracker(canvas);
+        tracker.addImage(image, 0);
+        try {
+            tracker.waitForAll();
+        } catch (InterruptedException e) {
+            // Paint without waiting; the logo appears once it has loaded
+            Thread.currentThread().interrupt();
+        }
+        return image;
     }
 
-    private void paint(PaintEvent event) {
+    private void paint(Graphics2D g) {
         if (lines == null) {
             // Measure first, so the time doesn't include the font sizing below
             String paintTime = formatMillis(millisSinceLaunch());
             lines = new ArrayList<>();
             quarkusMillis.ifPresent(millis -> lines.add(new String[] { QUARKUS_CAPTION, formatMillis(millis) }));
             lines.add(new String[] { PAINT_CAPTION, paintTime });
-            // Once this paint is done; asyncExec runs after the current event
-            shell.getDisplay().asyncExec(() -> {
+            // Once this paint is done and sent to the window system; invokeLater runs after the current event
+            EventQueue.invokeLater(() -> {
+                Toolkit.getDefaultToolkit().sync();
                 System.out.println(READY);
                 System.out.flush();
             });
         }
-        Rectangle area = shell.getClientArea();
-        GC gc = event.gc;
+        Rectangle area = new Rectangle(0, 0, canvas.getWidth(), canvas.getHeight());
+        if (entrance != null && entrance.running()) {
+            // Draw off screen, then copy, so the animation doesn't flicker
+            Image buffer = canvas.createImage(area.width, area.height);
+            Graphics2D offScreen = (Graphics2D) buffer.getGraphics();
+            draw(offScreen, area);
+            offScreen.dispose();
+            g.drawImage(buffer, 0, 0, null);
+            buffer.flush();
+        } else {
+            draw(g, area);
+        }
+    }
+
+    private void draw(Graphics2D g, Rectangle area) {
+        g.setColor(entrance != null ? entrance.background() : MOLE_BROWN);
+        g.fillRect(area.x, area.y, area.width, area.height);
         if (entrance != null) {
-            entrance.paint(gc, area);
+            entrance.paint(g, area);
         }
         if (logo != null) {
-            area = drawLogo(gc, area);
+            area = drawLogo(g, area);
         }
         if (timeFont == null) {
             // Each line is a caption above a time; give the times most of the height
             int lineHeight = area.height / lines.size();
             String widestTime = lines.stream().map(line -> line[1]).reduce((a, b) -> a.length() >= b.length() ? a : b).get();
-            timeFont = Text.fit(shell.getDisplay(), gc, widestTime, area.width * 8 / 10, lineHeight * 6 / 10, SWT.NORMAL);
-            captionFont = Text.fit(shell.getDisplay(), gc, QUARKUS_CAPTION, area.width * 8 / 10, lineHeight * 3 / 10,
-                    SWT.NORMAL);
+            timeFont = Text.fit(g, widestTime, area.width * 8 / 10, lineHeight * 6 / 10, Font.PLAIN);
+            captionFont = Text.fit(g, QUARKUS_CAPTION, area.width * 8 / 10, lineHeight * 3 / 10, Font.PLAIN);
         }
-        gc.setForeground(TEXT);
-
-        gc.setFont(captionFont);
-        int captionHeight = gc.getFontMetrics().getHeight();
-        gc.setFont(timeFont);
-        int timeHeight = gc.getFontMetrics().getHeight();
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setColor(TEXT);
+        int captionHeight = g.getFontMetrics(captionFont).getHeight();
+        int timeHeight = g.getFontMetrics(timeFont).getHeight();
 
         int y = area.y + (area.height - lines.size() * (captionHeight + timeHeight)) / 2;
         for (String[] line : lines) {
-            y = Text.drawCentred(gc, line[0], captionFont, area, y);
-            y = Text.drawCentred(gc, line[1], timeFont, area, y);
+            y = Text.drawCentred(g, line[0], captionFont, area, y);
+            y = Text.drawCentred(g, line[1], timeFont, area, y);
         }
     }
 
     /** Draws the logo, scaled to fit the top of the window, and returns the area left below it for the text. */
-    private Rectangle drawLogo(GC gc, Rectangle area) {
-        Rectangle bounds = logo.getBounds();
+    private Rectangle drawLogo(Graphics2D g, Rectangle area) {
         int size = Math.min(area.width * 8 / 10, area.height * 55 / 100);
         int margin = area.height / 20;
-        gc.setAntialias(SWT.ON);
-        gc.setInterpolation(SWT.HIGH);
-        gc.drawImage(logo, 0, 0, bounds.width, bounds.height,
-                area.x + (area.width - size) / 2, area.y + margin, size, size);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(logo, area.x + (area.width - size) / 2, area.y + margin, size, size, canvas);
         int used = margin + size;
         return new Rectangle(area.x, area.y + used, area.width, area.height - used);
     }

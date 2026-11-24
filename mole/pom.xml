@@ -16,8 +16,6 @@
             same settings the moles run with; otherwise the JVM can't use the cache's compiled code.
         -->
         <mole.fast-start-jvm-args>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData</mole.fast-start-jvm-args>
-        <!-- Set by OS profiles -->
-        <mole.os-jvm-args></mole.os-jvm-args>
     </properties>
 
     <dependencies>
@@ -27,7 +25,7 @@
         </dependency>
         <dependency>
             <groupId>io.quarkiverse.desktop</groupId>
-            <artifactId>quarkus-desktop-swt</artifactId>
+            <artifactId>quarkus-desktop-awt</artifactId>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -52,7 +50,7 @@
                 <artifactId>maven-failsafe-plugin</artifactId>
                 <configuration>
                     <systemPropertyVariables combine.children="append">
-                        <quarkus.test.arg-line>${mole.os-jvm-args} ${mole.fast-start-jvm-args}</quarkus.test.arg-line>
+                        <quarkus.test.arg-line>${mole.fast-start-jvm-args}</quarkus.test.arg-line>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
@@ -61,7 +59,7 @@
 
     <profiles>
         <profile>
-            <!-- Embed Info.plist in the native executable so macOS moles get no Dock icon and don't steal focus. See MacOs.java. -->
+            <!-- Embed Info.plist in the native executable so native macOS moles get no Dock icon and don't steal focus. -->
             <id>macos</id>
             <activation>
                 <os>
@@ -71,8 +69,6 @@
             <properties>
                 <!-- Commas are escaped because Quarkus splits this list on unescaped commas -->
                 <quarkus.native.additional-build-args>-H:NativeLinkerOption=-Wl\,-sectcreate\,__TEXT\,__info_plist\,${project.basedir}/src/main/macos/Info.plist</quarkus.native.additional-build-args>
-                <!-- SWT must own the main thread on macOS, so JVM moles started by integration tests need this -->
-                <mole.os-jvm-args>-XstartOnFirstThread</mole.os-jvm-args>
             </properties>
         </profile>
         <profile>

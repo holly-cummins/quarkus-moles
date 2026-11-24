@@ -153,10 +153,6 @@ public class MoleLauncher {
             command.add(NATIVE_EXECUTABLE.toString());
         } else {
             command.add(javaExecutable());
-            if (isMac()) {
-                // SWT must own the main thread on macOS
-                command.add("-XstartOnFirstThread");
-            }
             if (mode == Mode.LEYDEN) {
                 command.add("-XX:AOTCache=" + AOT_CACHE);
             }
@@ -205,9 +201,5 @@ public class MoleLauncher {
     private static String javaExecutable() {
         String javaHome = System.getProperty("java.home");
         return javaHome == null ? "java" : Path.of(javaHome, "bin", "java").toString();
-    }
-
-    private static boolean isMac() {
-        return System.getProperty("os.name").toLowerCase().contains("mac");
     }
 }

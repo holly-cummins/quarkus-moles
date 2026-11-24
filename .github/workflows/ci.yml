@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # SWT ships platform-specific native libraries, so build on each desktop OS we demo on
+        # The moles are desktop apps, so build on each desktop OS we demo on
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
@@ -41,25 +41,33 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            mandrel: linux-amd64
+            platform: linux-x64
             home: ""
           - os: macos-latest
-            mandrel: macos-aarch64
+            platform: macos-aarch64
             home: /Contents/Home
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
 
       # Downloaded directly rather than through a third-party action. The version comes from
-      # mise.toml, so local builds and CI use the same Mandrel.
-      - name: Install Mandrel
+      # mise.toml, so local builds and CI use the same GraalVM. mise names an Innovation release by
+      # its JDK version, while the release tags use the GraalVM version, so look the archive up by
+      # its file name, which ends with the JDK version.
+      - name: Install GraalVM Community
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          MANDREL_VERSION=$(sed -nE 's/^java = "mandrel-([^+"]+).*/\1/p' mise.toml)
-          if [ -z "$MANDREL_VERSION" ]; then echo "No Mandrel version found in mise.toml"; exit 1; fi
-          echo "Using Mandrel $MANDREL_VERSION"
-          curl -sSfL "https://github.com/graalvm/mandrel/releases/download/mandrel-${MANDREL_VERSION}/mandrel-java25-${{ matrix.mandrel }}-${MANDREL_VERSION}.tar.gz" \
-            | tar xz -C "$RUNNER_TEMP"
-          home="$RUNNER_TEMP/mandrel-java25-${MANDREL_VERSION}${{ matrix.home }}"
+          JDK_VERSION=$(sed -nE 's/^java = "graalvm-community-innovation-([^"]+)".*/\1/p' mise.toml)
+          if [ -z "$JDK_VERSION" ]; then echo "No GraalVM Community Innovation version found in mise.toml"; exit 1; fi
+          suffix="-${JDK_VERSION}_${{ matrix.platform }}_bin.tar.gz"
+          url=$(gh api "repos/graalvm/graalvm-ce-builds/releases?per_page=30" \
+            --jq "[.[].assets[] | select(.name | endswith(\"$suffix\")) | .browser_download_url][0] // empty")
+          if [ -z "$url" ]; then echo "No GraalVM Community archive ending in $suffix"; exit 1; fi
+          echo "Using $url"
+          mkdir "$RUNNER_TEMP/graalvm"
+          curl -sSfL "$url" | tar xz -C "$RUNNER_TEMP/graalvm" --strip-components=1
+          home="$RUNNER_TEMP/graalvm${{ matrix.home }}"
           echo "GRAALVM_HOME=$home" >> "$GITHUB_ENV"
           echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
 
@@ -74,7 +82,8 @@ jobs:
 
       - name: Install a virtual display
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb x11-utils libgtk-3-0t64
+        # The X11 libraries AWT uses; see the Linux section of the quarkus-desktop-awt docs
+        run: sudo apt-get update && sudo apt-get install -y xvfb x11-utils libx11-6 libxext6 libxrender1 libxi6 libxtst6 libxrandr2 libfreetype6 libfontconfig1
 
       # macOS runners have no reliable window server to test against, so the macOS job only builds
       - name: Smoke test
