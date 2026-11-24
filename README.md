@@ -47,7 +47,9 @@ This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM
 
 Then launch with `--mode LEYDEN`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--mode JVM` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
 
-Filling the screen in mole apocalypse, without clicking, on a 10-core Linux box: JVM 10.4 s, Leyden 6.8 s, native 1.8 s.
+Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb): JVM 5.8 s, Leyden 3.7 s, native 1.4 s. A single mole paints in about 220 ms on the JVM, 120 ms with Leyden and 70 ms native.
+
+JVM moles are started to paint as soon as they can. The controller runs them with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData` (a mole is too short-lived for the optimising compiler to pay off), and the Leyden training run uses the same options, so the cache matches. The build also leaves the signatures out of the SWT jars, so the JVM doesn't check them every time a mole starts. Together these took the JVM fill time down from 8.0 s, and Leyden's from 5.3 s.
 
 ### Mole apocalypse
 

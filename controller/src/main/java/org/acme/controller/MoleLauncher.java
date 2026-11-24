@@ -34,6 +34,16 @@ public class MoleLauncher {
     static final Path JAR = Path.of("mole/target/quarkus-app/quarkus-run.jar");
     static final Path AOT_CACHE = Path.of("mole/target/quarkus-app/app.aot");
 
+    /**
+     * Settings for a short-lived JVM that should paint as soon as it can. A mole lives for seconds and does little
+     * work, so the optimising compiler (C2) never pays off, the simplest garbage collector is enough, and the
+     * performance counters file is never read. Together they take about 10% off a JVM mole's time to first paint,
+     * with or without the Leyden AOT cache. The mole's pom passes the same options to the Leyden training run, so
+     * the AOT cache is recorded with them; keep the two in step.
+     */
+    static final List<String> FAST_START_JVM_OPTIONS = List.of("-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC",
+            "-XX:-UsePerfData");
+
     /** What a mole prints on its own line once it has painted its window. */
     static final String READY = "mole-ready";
 
@@ -150,6 +160,7 @@ public class MoleLauncher {
             if (mode == Mode.LEYDEN) {
                 command.add("-XX:AOTCache=" + AOT_CACHE);
             }
+            command.addAll(FAST_START_JVM_OPTIONS);
         }
         properties.forEach((name, value) -> command.add("-D" + name + "=" + value));
         if (!profiles.isEmpty()) {

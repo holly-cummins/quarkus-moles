@@ -54,6 +54,7 @@ class LaunchCommandTest {
     void leydenMoleUsesTheAotCache(LaunchResult result) {
         String command = moleCommands(result).getFirst();
         assertTrue(command.contains(" -XX:AOTCache=mole/target/quarkus-app/app.aot "), command);
+        assertTrue(command.contains(" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData "), command);
         assertTrue(command.endsWith(" -jar mole/target/quarkus-app/quarkus-run.jar"), command);
     }
 

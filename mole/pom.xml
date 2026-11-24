@@ -9,6 +9,17 @@
     <artifactId>mole</artifactId>
     <packaging>quarkus</packaging>
 
+    <properties>
+        <!--
+            JVM options for JVM moles started by integration tests, such as the Leyden training run. The fast-start
+            options match the controller's MoleLauncher.FAST_START_JVM_OPTIONS, so the AOT cache is recorded with the
+            same settings the moles run with; otherwise the JVM can't use the cache's compiled code.
+        -->
+        <mole.fast-start-jvm-args>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData</mole.fast-start-jvm-args>
+        <!-- Set by OS profiles -->
+        <mole.os-jvm-args></mole.os-jvm-args>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -39,6 +50,11 @@
             </plugin>
             <plugin>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables combine.children="append">
+                        <quarkus.test.arg-line>${mole.os-jvm-args} ${mole.fast-start-jvm-args}</quarkus.test.arg-line>
+                    </systemPropertyVariables>
+                </configuration>
             </plugin>
         </plugins>
     </build>
@@ -55,20 +71,9 @@
             <properties>
                 <!-- Commas are escaped because Quarkus splits this list on unescaped commas -->
                 <quarkus.native.additional-build-args>-H:NativeLinkerOption=-Wl\,-sectcreate\,__TEXT\,__info_plist\,${project.basedir}/src/main/macos/Info.plist</quarkus.native.additional-build-args>
+                <!-- SWT must own the main thread on macOS, so JVM moles started by integration tests need this -->
+                <mole.os-jvm-args>-XstartOnFirstThread</mole.os-jvm-args>
             </properties>
-            <build>
-                <plugins>
-                    <plugin>
-                        <artifactId>maven-failsafe-plugin</artifactId>
-                        <configuration>
-                            <systemPropertyVariables combine.children="append">
-                                <!-- SWT must own the main thread on macOS, so JVM moles started by integration tests need this -->
-                                <quarkus.test.arg-line>-XstartOnFirstThread</quarkus.test.arg-line>
-                            </systemPropertyVariables>
-                        </configuration>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
         <profile>
             <!--
