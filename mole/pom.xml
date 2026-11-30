@@ -15,6 +15,7 @@
             options match the controller's MoleLauncher.FAST_START_JVM_OPTIONS, so the AOT cache is recorded with the
             same settings the moles run with; otherwise the JVM can't use the cache's compiled code.
         -->
+        <mole.footprint.skip>false</mole.footprint.skip>
         <mole.fast-start-jvm-args>-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData</mole.fast-start-jvm-args>
     </properties>
 
@@ -58,6 +59,49 @@
     </build>
 
     <profiles>
+        <profile>
+            <!--
+                After a native build, measure how much memory a native mole costs this machine, for the controller's
+                default mole count (see MoleFootprint). Runs even with -DskipTests; it needs a display, and skips itself
+                without one. Turn it off with -Dmole.footprint.skip.
+            -->
+            <id>native-footprint</id>
+            <activation>
+                <property>
+                    <name>native</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>measure-mole-footprint</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <classpathScope>test</classpathScope>
+                                    <arguments>
+                                        <argument>-Dmole.footprint.skip=${mole.footprint.skip}</argument>
+                                        <argument>-cp</argument>
+                                        <argument>${project.build.testOutputDirectory}</argument>
+                                        <argument>org.acme.mole.footprint.MoleFootprint</argument>
+                                        <argument>${project.build.directory}/${project.build.finalName}-runner</argument>
+                                        <argument>${project.build.directory}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <!-- Embed Info.plist in the native executable so native macOS moles get no Dock icon and don't steal focus. -->
             <id>macos</id>

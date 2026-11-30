@@ -91,8 +91,7 @@ public class LaunchCommand implements Runnable {
                 smallRyeConfig.getProfiles());
         try {
             int slots = count != null ? count : config.count().orElseGet(() -> colours
-                    ? Capacity.manyMoles(Capacity.physicalMemory(), launcher.mode() == MoleLauncher.Mode.NATIVE,
-                            screenWidth, screenHeight, aspectRatio)
+                    ? manyMoles(launcher.mode() == MoleLauncher.Mode.NATIVE, aspectRatio)
                     : game.showsVideo() ? 16 : 12);
             grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
@@ -187,6 +186,19 @@ public class LaunchCommand implements Runnable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** As many moles as the machine can take, saying what that's based on. */
+    private int manyMoles(boolean nativeMoles, double aspectRatio) {
+        long moleBytes = Capacity.moleBytes(nativeMoles);
+        boolean measured = nativeMoles && moleBytes != Capacity.NATIVE_MOLE_BYTES;
+        int moles = Capacity.manyMoles(Capacity.physicalMemory(), moleBytes, screenWidth, screenHeight, aspectRatio);
+        System.out.printf("Choosing %d moles: about %d MB each (%s), at most %d, and tiles at least %d pixels wide. "
+                + "Use -n to choose.%n", moles, moleBytes >> 20,
+                measured ? "measured by the native build, in " + Capacity.FOOTPRINT
+                        : nativeMoles ? "a guess; a native build with a display measures it" : "measured on Linux",
+                Capacity.MAX_DEFAULT_COUNT, Capacity.MIN_TILE_WIDTH);
+        return moles;
     }
 
     private void gameOver(Fleet fleet) {
