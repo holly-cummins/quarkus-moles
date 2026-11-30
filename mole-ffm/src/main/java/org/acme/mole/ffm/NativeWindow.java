@@ -22,9 +22,10 @@ interface NativeWindow {
      *
      * @param x      from the left of the main screen, as AWT measures it
      * @param y      from the top of the main screen, as AWT measures it
+     * @param shadow whether the window system draws a shadow round it, where it can
      * @param colour as 0xRRGGBB
      */
-    void open(int x, int y, int width, int height, boolean borderless, String title, int colour);
+    void open(int x, int y, int width, int height, boolean borderless, boolean shadow, String title, int colour);
 
     /** Changes the window's colour, from any thread. */
     void setColour(int rgb);

@@ -39,6 +39,14 @@ public class FfmMole implements QuarkusApplication {
     @ConfigProperty(name = "mole.borderless", defaultValue = "false")
     boolean borderless;
 
+    /**
+     * Whether the window has a shadow, for measuring what shadows cost: by default only bordered windows do, as AWT's
+     * do. macOS only; Xlib windows have none. Moles inherit the controller's environment, so {@code MOLE_SHADOW=true}
+     * on the controller gives every FFM mole a shadow.
+     */
+    @ConfigProperty(name = "mole.shadow")
+    Optional<Boolean> shadow;
+
     /** The controller's websocket for this mole; without it, the mole stays brown until it is stopped. */
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
@@ -46,7 +54,8 @@ public class FfmMole implements QuarkusApplication {
     @Override
     public int run(String... args) {
         NativeWindow window = NativeWindow.forThisOs();
-        window.open(x, y, width, height, borderless, "PID " + ProcessHandle.current().pid(), ColourFeed.MOLE_BROWN);
+        window.open(x, y, width, height, borderless, shadow.orElse(!borderless), "PID " + ProcessHandle.current().pid(),
+                ColourFeed.MOLE_BROWN);
         ColourFeed.ready();
         videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), window::setColour, window::close));
         window.run();

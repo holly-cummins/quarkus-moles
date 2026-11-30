@@ -121,6 +121,8 @@ java scripts/CompareToolkits.java                 # 64 native moles each, 20 s o
 java scripts/CompareToolkits.java --mode jvm --count 32 --toolkits awt,ffm --seconds 30 --rounds 2
 ```
 
+AWT windows on macOS always have a shadow (a plain AWT `Frame` has no way to turn it off), and borderless FFM moles have none, so they can differ in WindowServer and GPU load for that reason alone. `--toolkits ffm,ffm+shadow` measures what shadows cost: `+shadow` gives the FFM moles shadows, through the `mole.shadow` setting (`MOLE_SHADOW=true` on the controller, which the moles inherit).
+
 It refuses more than 100 moles without `--force`, and stops a run early if less than 15% of memory is available. The results go to the terminal and to `target/toolkit-comparison-*.md`.
 
 ### Entrances

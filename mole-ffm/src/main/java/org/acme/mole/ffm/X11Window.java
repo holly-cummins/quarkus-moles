@@ -71,7 +71,9 @@ final class X11Window implements NativeWindow {
     }
 
     @Override
-    public void open(int x, int y, int width, int height, boolean borderless, String title, int colour) {
+    public void open(int x, int y, int width, int height, boolean borderless, boolean shadow, String title,
+            int colour) {
+        // Shadows are up to the compositor, if there is one; X11 has no way to ask for one
         try {
             // Colours change on the websocket's thread while this one waits
             int threads = (int) xlib("XInitThreads", INT).invokeExact();

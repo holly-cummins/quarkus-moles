@@ -121,7 +121,8 @@ final class AppKitWindow implements NativeWindow {
     }
 
     @Override
-    public void open(int x, int y, int width, int height, boolean borderless, String title, int colour) {
+    public void open(int x, int y, int width, int height, boolean borderless, boolean shadow, String title,
+            int colour) {
         try {
             MemorySegment pool = (MemorySegment) poolPush.invokeExact();
             // Cocoa only guards itself for threads other than the first once an NSThread has started; colours
@@ -152,10 +153,8 @@ final class AppKitWindow implements NativeWindow {
                     borderless ? BORDERLESS : TITLED, BACKING_BUFFERED, false);
             sendBool.invokeExact(window, selector("setReleasedWhenClosed:"), false);
             sendBool.invokeExact(window, selector("setOpaque:"), true);
-            if (borderless) {
-                // Shadows would only be blended over the next tile
-                sendBool.invokeExact(window, selector("setHasShadow:"), false);
-            }
+            // Tiles touch, so each shadow falls on the neighbouring tiles, and is blended again whenever they change
+            sendBool.invokeExact(window, selector("setHasShadow:"), shadow);
             sendLong.invokeExact(window, selector("setLevel:"), FLOATING);
             MemorySegment nsTitle = (MemorySegment) linker.downcallHandle(msgSend, SEND_STRING).invokeExact(
                     objcClass("NSString"), selector("stringWithUTF8String:"), arena.allocateFrom(title));

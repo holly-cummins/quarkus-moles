@@ -35,6 +35,10 @@ import java.util.stream.Collectors;
  * (default native), {@code --toolkits awt,swt,ffm}, {@code --seconds S} of video to measure (default 20),
  * {@code --rounds R} (default 1), {@code --screen-width W --screen-height H} (default 1920x1080).
  * <p>
+ * A toolkit can carry variants after a {@code +}: {@code ffm+shadow} gives FFM moles window shadows (macOS), which
+ * borderless FFM moles otherwise don't have and AWT moles always do, so {@code --toolkits ffm,ffm+shadow} shows what
+ * shadows cost.
+ * <p>
  * Each run starts the controller with the molecam profile and ffmpeg's test picture instead of the webcam, waits until
  * every mole is up, then samples once a second while the video plays: the system's available memory, the window
  * server's memory and CPU, the moles' own memory and CPU, and, on macOS, GPU memory and utilisation (from
@@ -62,6 +66,17 @@ public class CompareToolkits {
         int rounds = Integer.parseInt(options.getOrDefault("rounds", "1"));
         String screenWidth = options.getOrDefault("screen-width", "1920");
         String screenHeight = options.getOrDefault("screen-height", "1080");
+        for (String toolkit : toolkits) {
+            String[] parts = toolkit.split("\\+");
+            if (!List.of("awt", "swt", "ffm").contains(parts[0])) {
+                throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swt or ffm");
+            }
+            for (String variant : List.of(parts).subList(1, parts.length)) {
+                if (!variant.equals("shadow")) {
+                    throw new IllegalArgumentException("Unknown variant +" + variant + "; the only one is +shadow");
+                }
+            }
+        }
         if (count > SAFE_COUNT && !options.containsKey("force")) {
             System.err.println("More than " + SAFE_COUNT + " moles has crashed a Mac; add --force to try anyway.");
             System.exit(2);
@@ -79,7 +94,7 @@ public class CompareToolkits {
         List<Result> results = new ArrayList<>();
         for (int round = 1; round <= rounds; round++) {
             for (String toolkit : toolkits) {
-                String missing = missingBuild(toolkit, mode);
+                String missing = missingBuild(toolkit.split("\\+")[0], mode);
                 if (missing != null) {
                     System.out.println("Skipping " + toolkit + ": " + missing);
                     continue;
@@ -178,14 +193,21 @@ public class CompareToolkits {
             String screenHeight, long total) throws Exception {
         Thread.sleep(SETTLE_MILLIS);
         Sample before = sample(List.of());
+        String[] variants = toolkit.split("\\+");
         List<String> command = List.of(javaExecutable(), "-Dquarkus.profile=molecam", "-jar", CONTROLLER.toString(),
-                "launch", "--mode", mode, "--toolkit", toolkit, "-n", Integer.toString(count), "--screen-width",
+                "launch", "--mode", mode, "--toolkit", variants[0], "-n", Integer.toString(count), "--screen-width",
                 screenWidth, "--screen-height", screenHeight);
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
         // ffmpeg's moving test picture stands in for the webcam, at the camera's frame rate
         builder.environment().put("MOLES_CAMERA_FORMAT", "lavfi");
         builder.environment().put("MOLES_CAMERA_DEVICE", "testsrc2=size=640x480:rate=15");
         builder.environment().put("MOLES_CAMERA_INPUT_OPTIONS", "-re");
+        // The moles inherit the controller's environment, and read MOLE_* variables as their mole.* settings
+        if (List.of(variants).contains("shadow")) {
+            builder.environment().put("MOLE_SHADOW", "true");
+        } else {
+            builder.environment().remove("MOLE_SHADOW");
+        }
         Process controller = builder.start();
         CompletableFuture<double[]> up = new CompletableFuture<>();
         Thread.ofPlatform().daemon().start(() -> {
