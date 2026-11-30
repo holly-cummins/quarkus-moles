@@ -66,29 +66,34 @@ public class MoleLauncher {
     private final Mode mode;
     private final boolean borderless;
     private final int videoPort;
+    private final boolean video;
     private final List<String> profiles;
 
     /**
      * @param toolkit what the moles draw with; all but AWT can only show molecam's colours
-     * @param videoPort the port of the controller's video server, if the moles show video, or -1
+     * @param videoPort the port of the controller's feed, if the moles connect to it, or -1
+     * @param video     whether the moles show molecam's colours from the feed, rather than playing a game and taking
+     *                  only where to put their windows
      * @param profiles the controller's active config profiles. Any besides Quarkus's own are passed to each mole, so
      *                 the moles can have settings for the game too, such as {@code %apocalypse.mole...}.
      */
-    public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, List<String> profiles) {
-        this(toolkit, mode, borderless, videoPort, profiles, false);
-        if (toolkit.onlyColours() && videoPort < 0) {
+    public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean video,
+            List<String> profiles) {
+        this(toolkit, mode, borderless, videoPort, video, profiles, false);
+        if (toolkit.onlyColours() && (videoPort < 0 || !video)) {
             throw new IllegalArgumentException(toolkit + " moles can only show molecam's colours: use the molecam "
                     + "profile");
         }
     }
 
-    private MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, List<String> profiles,
-            boolean quiet) {
+    private MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean video,
+            List<String> profiles, boolean quiet) {
         this.quiet = quiet;
         this.toolkit = toolkit;
         this.mode = resolve(toolkit, mode);
         this.borderless = borderless;
         this.videoPort = videoPort;
+        this.video = video;
         this.profiles = profiles.stream().filter(profile -> !BUILT_IN_PROFILES.contains(profile)).toList();
     }
 
@@ -97,7 +102,7 @@ public class MoleLauncher {
      * whose output is thrown away.
      */
     static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode, int videoPort) {
-        return new MoleLauncher(toolkit, mode, true, videoPort, List.of(), true);
+        return new MoleLauncher(toolkit, mode, true, videoPort, true, List.of(), true);
     }
 
     public Mode mode() {
@@ -127,7 +132,7 @@ public class MoleLauncher {
         properties.put("mole.replacement", replacement);
         properties.put("mole.spawned-at", spawnedAtMicros);
         if (videoPort >= 0) {
-            properties.put("mole.video-url", VideoFeed.url(videoPort, tile.id()));
+            properties.put(video ? "mole.video-url" : "mole.motion-url", VideoFeed.url(videoPort, tile.id()));
         }
         return command(properties);
     }

@@ -79,9 +79,13 @@ public class LaunchCommand implements Runnable {
                     + "15 and 10 for AWT, 30 for the others)")
     Integer fps;
 
-    @Option(names = "--wobble", description = "For molecam, an experiment: every mole's window moves, in a wave across "
-            + "the screen, to measure what moving hundreds of windows costs")
+    @Option(names = "--wobble", description = "An experiment: every mole's window moves, in a wave across the screen, "
+            + "instead of running away from the mouse, to measure what moving hundreds of windows costs")
     boolean wobble;
+
+    @Option(names = "--no-ripple", description = "Moles stay put, rather than running away from the mouse pointer and "
+            + "passing the push on to their neighbours (default: moles.ripple, true)")
+    boolean noRipple;
 
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
@@ -97,10 +101,13 @@ public class LaunchCommand implements Runnable {
         Grid grid;
         Board board;
         Camera camera = null;
+        // Moles run from the pointer if the controller can find it, so they connect to its feed whatever the game
+        Pointer pointer = !wobble && !noRipple && config.ripple() ? Pointer.forThisOs() : null;
+        boolean feeds = game.showsVideo() || wobble || pointer != null;
         MoleLauncher launcher;
         try {
             launcher = new MoleLauncher(toolkit != null ? toolkit : config.toolkit(), mode, borderless,
-                    game.showsVideo() ? config.videoPort() : -1, smallRyeConfig.getProfiles());
+                    feeds ? config.videoPort() : -1, game.showsVideo(), smallRyeConfig.getProfiles());
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
@@ -144,9 +151,15 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        VideoFeed feed = camera == null ? null : new VideoFeed(grid, colourFps, wobble ? new Wobble(grid) : null);
+        Motion motion = wobble ? new Wobble(grid) : pointer != null ? new Ripple(grid, pointer::where) : null;
+        // In the games, with no camera, the windows move at the rate molecam's colours would go out
+        VideoFeed feed = feeds ? new VideoFeed(grid, camera != null ? colourFps : launcher.toolkit().defaultColourFps(),
+                motion) : null;
         if (camera != null) {
             System.out.printf("Camera at %d fps, colours to the moles at up to %d fps%n", cameraFps, colourFps);
+        }
+        if (motion instanceof Ripple) {
+            System.out.println("The moles run away from the mouse pointer (--no-ripple to keep them still)");
         }
         Fleet fleet = new Fleet(board, launcher, game,
                 config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));
@@ -156,20 +169,24 @@ public class LaunchCommand implements Runnable {
             spawner.stop();
             if (webcam != null) {
                 webcam.stop();
+            }
+            if (feed != null) {
                 feed.stop();
             }
             fleet.stop();
         }));
-        if (camera != null) {
-            // The video server is up before the moles start, so they can connect as soon as they can
+        if (feed != null) {
+            // The feed is up before the moles start, so they can connect as soon as they can
             try {
                 feed.listen(vertx, config.videoPort());
-                camera.start(feed::frame, reason -> {
-                    if (reason != null) {
-                        System.err.println(reason);
-                    }
-                    fleet.stop();
-                });
+                if (camera != null) {
+                    camera.start(feed::frame, reason -> {
+                        if (reason != null) {
+                            System.err.println(reason);
+                        }
+                        fleet.stop();
+                    });
+                }
             } catch (IOException | ExecutionException e) {
                 throw new ParameterException(spec.commandLine(), e.getMessage());
             } catch (InterruptedException e) {
@@ -187,9 +204,13 @@ public class LaunchCommand implements Runnable {
             spawner.start();
         } else {
             long start = System.nanoTime();
-            if (feed != null && launcher.toolkit().holdsVideoUntilAllUp()) {
-                // AWT moles open faster with nothing to paint; the video starts once they're all up
-                feed.hold();
+            if (feed != null) {
+                // Moving hundreds of windows slows the opening of the rest, so they keep still until they're all up
+                feed.holdMotion();
+                if (launcher.toolkit().holdsVideoUntilAllUp()) {
+                    // AWT moles open faster with nothing to paint; the video starts once they're all up
+                    feed.hold();
+                }
             }
             System.out.printf("%s: starting %d %s moles, on a %dx%d grid of %dx%d tiles with %d empty%n", game,
                     board.initial().size(), launcher.label(), grid.columns(), grid.rows(), grid.tileWidth(),
@@ -201,6 +222,7 @@ public class LaunchCommand implements Runnable {
                         (startedNanos - start) / 1e6);
                 if (feed != null) {
                     feed.release();
+                    feed.releaseMotion();
                 }
             });
         }

@@ -112,7 +112,7 @@ class VideoFeedTest {
     }
 
     @Test
-    void aWobblingFeedSendsEachMoleItsOffsetToo() throws Exception {
+    void aMovingFeedSendsEachMoleWhereItsWindowIs() throws Exception {
         Vertx vertx = Vertx.vertx();
         Grid grid = new Grid(3, 1, 40, 40, 0, 0, 0);
         VideoFeed feed = new VideoFeed(grid, 1000, new Wobble(grid));
@@ -132,8 +132,6 @@ class VideoFeedTest {
                             return null;
                         }
                     }).get(5, TimeUnit.SECONDS);
-            Thread.sleep(300);
-            feed.frame(new byte[9]);
             ByteBuffer received = ByteBuffer.wrap(offset.get(5, TimeUnit.SECONDS));
             // Tile 2 is right of the middle, so it only moves sideways, by at most a quarter of a tile
             short dx = received.getShort();

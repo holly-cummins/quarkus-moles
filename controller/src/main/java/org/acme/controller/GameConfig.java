@@ -48,6 +48,13 @@ public interface GameConfig {
     @WithDefault("8765")
     int videoPort();
 
+    /**
+     * Whether moles run away from the mouse pointer, passing the push on to their neighbours like leaves on a pond;
+     * {@code --no-ripple} turns it off. Only where the controller can find the pointer: macOS, and Linux with X11.
+     */
+    @WithDefault("true")
+    boolean ripple();
+
     /** What the moles draw with; only AWT moles play the games, the others are for comparing how heavy each is. */
     @WithDefault("awt")
     Toolkit toolkit();

@@ -10,6 +10,8 @@
 
     <properties>
         <mole.footprint.skip>false</mole.footprint.skip>
+        <!-- Foreign calls in a native executable, to find the mouse pointer: switched on, and registered by ForeignCalls -->
+        <quarkus.native.additional-build-args>-H:+UnlockExperimentalVMOptions,-H:+ForeignAPISupport,-H:-UnlockExperimentalVMOptions,--features=org.acme.controller.ForeignCalls</quarkus.native.additional-build-args>
     </properties>
     <packaging>quarkus</packaging>
 
@@ -21,6 +23,12 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-vertx</artifactId>
+        </dependency>
+        <dependency>
+            <!-- For ForeignCalls, which tells the native build which foreign calls the controller makes -->
+            <groupId>org.graalvm.sdk</groupId>
+            <artifactId>nativeimage</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

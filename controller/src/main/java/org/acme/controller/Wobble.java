@@ -2,10 +2,10 @@ package org.acme.controller;
 
 /**
  * An experiment, to measure what moving hundreds of windows costs: a wave that spreads out from the middle of the grid,
- * pushing each mole's window out from its tile and back, so that every window moves on every frame. It's a stand-in
- * for moles running away from the mouse pointer, which would move only the moles near it, so this is the worst case.
+ * pushing each mole's window out from its tile and back, so that every window moves on every frame. Moles running
+ * away from the mouse pointer ({@link Ripple}) move only near it, so this is the worst case.
  */
-final class Wobble {
+final class Wobble implements Motion {
 
     /** How far apart the crests are, in tiles. */
     static final double WAVELENGTH_TILES = 4;
@@ -16,6 +16,7 @@ final class Wobble {
     private final double centreColumn;
     private final double centreRow;
     private final double amplitude;
+    private double seconds;
 
     Wobble(Grid grid) {
         this.columns = grid.columns();
@@ -25,12 +26,13 @@ final class Wobble {
         this.amplitude = Math.max(2, Math.min(grid.tileWidth(), grid.tileHeight()) / 4.0);
     }
 
-    /**
-     * Where tile {@code id}'s window should be at this moment, as an offset from its tile in pixels, right and down.
-     *
-     * @param seconds the time since the wave started
-     */
-    int[] offset(int id, double seconds) {
+    @Override
+    public void step(double seconds) {
+        this.seconds += seconds;
+    }
+
+    @Override
+    public int[] offset(int id) {
         double across = id % columns - centreColumn;
         double down = id / columns - centreRow;
         double distance = Math.hypot(across, down);

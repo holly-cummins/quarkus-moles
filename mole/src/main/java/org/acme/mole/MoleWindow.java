@@ -129,6 +129,13 @@ public class MoleWindow {
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
 
+    /**
+     * In the games: the controller's websocket for this mole, where it sends where to put the window, as an offset
+     * from its tile, so moles can run away from the mouse pointer. The mole closes when the connection does.
+     */
+    @ConfigProperty(name = "mole.motion-url")
+    Optional<String> motionUrl;
+
     @Inject
     EntranceConfig entranceConfig;
 
@@ -211,7 +218,7 @@ public class MoleWindow {
             });
         }
         frame.setVisible(true);
-        videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), rgb -> {
+        videoUrl.or(() -> motionUrl).ifPresent(url -> ColourFeed.connect(URI.create(url), rgb -> {
             colour = new Color(rgb);
             canvas.repaint();
         }, (dx, dy) -> EventQueue.invokeLater(() -> frame.setLocation(x + dx, y + dy)),

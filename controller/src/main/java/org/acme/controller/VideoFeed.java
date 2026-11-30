@@ -19,8 +19,8 @@ import io.vertx.core.http.ServerWebSocketHandshake;
  * three bytes (blue, green, red), so the mole at the top left of the grid shows the top left of the picture, and so on.
  * <p>
  * A mole connects to {@code /video/<tile id>} and receives one binary message, its three bytes, whenever its colour
- * changes. With a {@link Wobble}, it also gets where to put its window, four bytes (see the moles' {@code ColourFeed}),
- * whenever that changes. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
+ * changes; in the games, which have no video, it gets no colours. With a {@link Motion}, a mole also gets where to put
+ * its window, four bytes (see the moles' {@code ColourFeed}), whenever that changes. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
  * other moles or the camera.
  */
 public class VideoFeed {
@@ -33,8 +33,10 @@ public class VideoFeed {
 
     private final long minIntervalNanos;
     private final Set<Integer> tiles;
-    private final Wobble wobble;
-    private final long startNanos = System.nanoTime();
+    private final Motion motion;
+    private final double motionFps;
+    private volatile boolean moving = true;
+    private Thread mover;
     private final Map<ServerWebSocket, Integer> moles = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastOffset = new ConcurrentHashMap<>();
@@ -57,14 +59,18 @@ public class VideoFeed {
         this(grid, maxFps, null);
     }
 
-    /** @param wobble moves the moles' windows too, or null to leave them where they are */
-    public VideoFeed(Grid grid, double maxFps, Wobble wobble) {
+    /**
+     * @param motion moves the moles' windows too, as many times a second as the colours go out, or null to leave them
+     *               where they are
+     */
+    public VideoFeed(Grid grid, double maxFps, Motion motion) {
         if (maxFps <= 0) {
             throw new IllegalArgumentException("The colour frame rate must be more than 0, not " + maxFps);
         }
         this.minIntervalNanos = (long) (1e9 / maxFps);
         this.tiles = grid.tiles().stream().map(Tile::id).collect(Collectors.toUnmodifiableSet());
-        this.wobble = wobble;
+        this.motion = motion;
+        this.motionFps = maxFps;
     }
 
     /** The width and height of the area the grid covers: the tiles and the gaps between them. */
@@ -82,6 +88,9 @@ public class VideoFeed {
     public int listen(Vertx vertx, int port) throws InterruptedException, ExecutionException {
         server = vertx.createHttpServer().webSocketHandshakeHandler(this::handshake)
                 .listen(port, "127.0.0.1").toCompletionStage().toCompletableFuture().get();
+        if (motion != null) {
+            mover = Thread.ofPlatform().daemon().name("mole-motion").start(this::move);
+        }
         return server.actualPort();
     }
 
@@ -101,6 +110,56 @@ public class VideoFeed {
             sendAll(frame);
         }
     }
+
+    /** Keeps the windows still, as they start: moving hundreds of windows slows the window system's opening of more. */
+    public void holdMotion() {
+        moving = false;
+    }
+
+    public void releaseMotion() {
+        moving = true;
+    }
+
+    /** Steps the motion on and sends the moles whose windows have moved where they are, until stopped. */
+    private void move() {
+        long interval = (long) (1e9 / motionFps);
+        long last = System.nanoTime();
+        try {
+            while (!Thread.currentThread().isInterrupted()) {
+                long next = last + interval;
+                long wait = next - System.nanoTime();
+                if (wait > 0) {
+                    Thread.sleep(wait / 1_000_000, (int) (wait % 1_000_000));
+                }
+                long now = System.nanoTime();
+                if (moving) {
+                    motion.step((now - last) / 1e9);
+                    moles.forEach(this::sendOffset);
+                }
+                last = now;
+            }
+        } catch (InterruptedException e) {
+            // Stopped
+        } catch (RejectedExecutionException e) {
+            // The server is shutting down
+        }
+    }
+
+    private void sendOffset(ServerWebSocket socket, int id) {
+        if (socket.isClosed() || socket.writeQueueFull()) {
+            return;
+        }
+        int[] offset = motion.offset(id);
+        byte[] message = Buffer.buffer(4).appendShort((short) offset[0]).appendShort((short) offset[1]).getBytes();
+        // A new mole's window starts at its tile
+        byte[] previous = lastOffset.getOrDefault(socket, HOME);
+        if (!Arrays.equals(message, previous)) {
+            lastOffset.put(socket, message);
+            socket.writeBinaryMessage(Buffer.buffer(message));
+        }
+    }
+
+    private static final byte[] HOME = new byte[4];
 
     /** Accepts a mole that asks for a tile that exists, and turns the rest away. */
     private void handshake(ServerWebSocketHandshake handshake) {
@@ -170,13 +229,6 @@ public class VideoFeed {
             lastSent.put(socket, colour);
             socket.writeBinaryMessage(Buffer.buffer(colour));
         }
-        if (wobble != null) {
-            int[] offset = wobble.offset(id, (System.nanoTime() - startNanos) / 1e9);
-            byte[] message = Buffer.buffer(4).appendShort((short) offset[0]).appendShort((short) offset[1]).getBytes();
-            if (!Arrays.equals(message, lastOffset.put(socket, message))) {
-                socket.writeBinaryMessage(Buffer.buffer(message));
-            }
-        }
     }
 
     /** The three bytes of a frame's {@code index}th pixel. */
@@ -195,6 +247,9 @@ public class VideoFeed {
 
     /** Stops listening and disconnects the moles, which close when they see their video end. */
     public void stop() {
+        if (mover != null) {
+            mover.interrupt();
+        }
         try {
             if (server != null) {
                 server.close();

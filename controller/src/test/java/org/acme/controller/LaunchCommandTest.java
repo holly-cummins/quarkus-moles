@@ -25,6 +25,15 @@ class LaunchCommandTest {
     }
 
     @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "4", "--wobble" })
+    void movingMolesInAGameConnectForWhereToBe(LaunchResult result) {
+        assertTrue(moleCommands(result).stream()
+                .allMatch(line -> line.contains("-Dmole.motion-url=ws://127.0.0.1:8765/video/")
+                        && !line.contains("-Dmole.video-url")),
+                String.join("\n", moleCommands(result)));
+    }
+
+    @Test
     @Launch(value = { "launch", "--dry-run", "--toolkit", "ffm" }, exitCode = 2)
     void otherToolkitsOnlyShowMolecamsColours(LaunchResult result) {
         assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
