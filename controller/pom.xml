@@ -7,6 +7,10 @@
         <version>1.0.0-SNAPSHOT</version>
     </parent>
     <artifactId>controller</artifactId>
+
+    <properties>
+        <mole.footprint.skip>false</mole.footprint.skip>
+    </properties>
     <packaging>quarkus</packaging>
 
     <dependencies>
@@ -42,4 +46,51 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <!--
+                After a native build, measure how much memory each native mole costs this machine, for launch's default
+                mole count: the controller's measure command, run from the repository root. It runs even with
+                -DskipTests, needs a display (it skips itself without one), never fails the build, and only measures
+                native moles that haven't been measured since they were built. Turn it off with -Dmole.footprint.skip.
+                JVM and Leyden moles are measured with the measure command itself.
+            -->
+            <id>native-footprint</id>
+            <activation>
+                <property>
+                    <name>native</name>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>measure-mole-footprints</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${mole.footprint.skip}</skip>
+                                    <executable>${java.home}/bin/java</executable>
+                                    <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${project.build.directory}/quarkus-app/quarkus-run.jar</argument>
+                                        <argument>measure</argument>
+                                        <argument>--mode</argument>
+                                        <argument>NATIVE</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

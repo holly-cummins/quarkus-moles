@@ -1,6 +1,7 @@
 package org.acme.controller;
 
 import java.io.IOException;
+import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
 
 import io.smallrye.config.SmallRyeConfig;
@@ -201,16 +202,13 @@ public class LaunchCommand implements Runnable {
 
     /** As many moles as the machine can take, saying what that's based on. */
     private int manyMoles(MoleLauncher launcher, double aspectRatio) {
-        boolean nativeMoles = launcher.mode() == MoleLauncher.Mode.NATIVE;
-        // The native build measures the AWT mole; the others get the same estimates
-        long moleBytes = launcher.toolkit() == Toolkit.AWT ? Capacity.moleBytes(nativeMoles)
-                : nativeMoles ? Capacity.NATIVE_MOLE_BYTES : Capacity.JVM_MOLE_BYTES;
-        boolean measured = nativeMoles && moleBytes != Capacity.NATIVE_MOLE_BYTES;
+        OptionalLong measured = Footprint.measured(launcher.toolkit(), launcher.mode());
+        long moleBytes = measured.orElseGet(() -> Capacity.estimatedMoleBytes(launcher.mode()));
         int moles = Capacity.manyMoles(Capacity.physicalMemory(), moleBytes, screenWidth, screenHeight, aspectRatio);
-        System.out.printf("Choosing %d moles: about %d MB each (%s), at most %d, and tiles at least %d pixels wide. "
-                + "Use -n to choose.%n", moles, moleBytes >> 20,
-                measured ? "measured by the native build, in " + Capacity.FOOTPRINT
-                        : nativeMoles ? "a guess; a native build with a display measures it" : "measured on Linux",
+        System.out.printf("Choosing %d moles: about %d MB each for %s moles (%s), at most %d, and tiles at least %d "
+                + "pixels wide. Use -n to choose.%n", moles, moleBytes >> 20, launcher.label(),
+                measured.isPresent() ? "measured, in " + Footprint.file(launcher.toolkit(), launcher.mode())
+                        : "an estimate; measure it with the measure command",
                 Capacity.MAX_DEFAULT_COUNT, Capacity.MIN_TILE_WIDTH);
         return moles;
     }

@@ -61,6 +61,7 @@ public class MoleLauncher {
     private static final Set<String> BUILT_IN_PROFILES = Set.of("prod", "dev", "test");
 
     private final Toolkit toolkit;
+    private final boolean quiet;
     private final Mode mode;
     private final boolean borderless;
     private final int videoPort;
@@ -82,16 +83,30 @@ public class MoleLauncher {
      */
     public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean colours,
             List<String> profiles) {
+        this(toolkit, mode, borderless, videoPort, colours, profiles, false);
         if (toolkit.onlyColours() && (videoPort < 0 || !colours)) {
             throw new IllegalArgumentException(toolkit + " moles can only show molecam's colours: use the molecam "
                     + "profile, with the colour video mode");
         }
+    }
+
+    private MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean colours,
+            List<String> profiles, boolean quiet) {
+        this.quiet = quiet;
         this.toolkit = toolkit;
         this.mode = resolve(toolkit, mode);
         this.borderless = borderless;
         this.videoPort = videoPort;
         this.colours = colours;
         this.profiles = profiles.stream().filter(profile -> !BUILT_IN_PROFILES.contains(profile)).toList();
+    }
+
+    /**
+     * For measuring what a mole costs: borderless moles that show nothing but their own colour, for any toolkit, and
+     * whose output is thrown away.
+     */
+    static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode) {
+        return new MoleLauncher(toolkit, mode, true, -1, false, List.of(), true);
     }
 
     public Mode mode() {
@@ -141,7 +156,7 @@ public class MoleLauncher {
                 .redirectInput(ProcessBuilder.Redirect.INHERIT)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start();
-        return new Launched(mole, watchForReady(mole));
+        return new Launched(mole, watchForReady(mole, quiet));
     }
 
     public Process launchGameOver(Tile screen, String score) throws IOException {
@@ -150,20 +165,20 @@ public class MoleLauncher {
 
     /**
      * Reads the mole's output on a thread of its own, completing the future when the mole says it's ready, and passing
-     * everything else through to the controller's own output.
+     * everything else through to the controller's own output, unless it's quiet.
      * <p>
      * A platform thread, not a virtual one: reading a pipe pins a virtual thread to its carrier, and there are at most
      * 256 carriers, so with a few hundred moles every carrier would be stuck waiting on a mole, and nothing else that
      * runs on virtual threads, such as the next mole's reader or the camera, would get to run.
      */
-    private static CompletableFuture<Void> watchForReady(Process mole) {
+    private static CompletableFuture<Void> watchForReady(Process mole, boolean quiet) {
         CompletableFuture<Void> ready = new CompletableFuture<>();
         Thread.ofPlatform().daemon().stackSize(256 << 10).name("mole-output-" + mole.pid()).start(() -> {
             try (BufferedReader output = mole.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
                     if (line.equals(READY)) {
                         ready.complete(null);
-                    } else {
+                    } else if (!quiet) {
                         System.out.println(line);
                     }
                 }

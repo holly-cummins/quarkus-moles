@@ -25,7 +25,15 @@ There are also two cut-down moles for comparing how heavy each way of making a w
 ./mvnw package -Dnative -pl mole   # native mole only (the controller can stay on the JVM)
 ```
 
-After building a native mole, the build measures what one costs this machine: it starts 8 native moles and sees how much less memory the system has once they've painted, which counts the window server and GPU memory a mole's own figures leave out (on a Mac that is most of it). It writes the result to `mole/target/mole-footprint.properties`, which the controller uses to choose molecam's default count, and says so when it starts. The measurement needs a display (`xvfb-run` on a headless Linux box), skips itself without one, and never fails the build; turn it off with `-Dmole.footprint.skip=true`. Other programs using memory during the build can skew it.
+The controller's `measure` command measures what a mole costs this machine, for each toolkit (AWT, SWT, FFM) and mode (native, JVM, Leyden) that has been built: it starts 8 moles and sees how much less memory the system has once they've painted, which counts the window server and GPU memory a mole's own figures leave out (on a Mac that is most of it). Three rounds, keeping the median; a round where a mole never paints is tried again. Each result goes to `<module>/target/mole-footprint-<mode>.properties`, and molecam's default count uses the one for the toolkit and mode being launched, as long as it's newer than the build (otherwise an estimate), and says which when it starts. Run it from the repository root after building:
+
+```
+java -jar controller/target/quarkus-app/quarkus-run.jar measure            # every build not yet measured
+java -jar controller/target/quarkus-app/quarkus-run.jar measure --all      # measure everything again
+java -jar controller/target/quarkus-app/quarkus-run.jar measure --toolkit FFM --mode NATIVE,JVM
+```
+
+A native build of the whole project (`./mvnw package -Dnative`) runs it for the native moles at the end. It needs a display (`xvfb-run` on a headless Linux box), skips itself without one, and never fails the build; turn it off with `-Dmole.footprint.skip=true`. It takes about 15 seconds per toolkit and mode. Other programs using memory at the same time can skew it.
 
 Native builds need [GraalVM Community 25 Innovation](https://github.com/graalvm/graalvm-ce-builds/releases) (GraalVM 25.1 or newer), because native AWT on macOS needs it; Mandrel and GraalVM 25.0.x would do on Linux and Windows. The easiest way is [mise](https://mise.jdx.dev): `mise.toml` pins GraalVM Community Innovation 5 (JDK 25.0.5.0.3), so in this directory `mise install` fetches it and sets `JAVA_HOME`, which is all Quarkus needs. (Run `mise trust` the first time.) Without mise, point `GRAALVM_HOME` at a GraalVM install. CI reads the GraalVM version from `mise.toml` too.
 
@@ -124,6 +132,22 @@ java scripts/CompareToolkits.java --mode jvm --count 32 --toolkits awt,ffm --sec
 AWT windows on macOS always have a shadow (a plain AWT `Frame` has no way to turn it off), and borderless FFM moles have none, so they can differ in WindowServer and GPU load for that reason alone. `--toolkits ffm,ffm+shadow` measures what shadows cost: `+shadow` gives the FFM moles shadows, through the `mole.shadow` setting (`MOLE_SHADOW=true` on the controller, which the moles inherit). Shadows make touching tiles look like separate windows, and there are two other ways to compare: `+gapN` leaves N pixels between tiles (the controller's `--gap`; any toolkit), and `+outline` gives FFM moles a thin dark line just inside their edge (`mole.outline`, `MOLE_OUTLINE`), a Core Animation layer border on macOS and the window's own border on X11.
 
 It refuses more than 100 moles without `--force`, and stops a run early if less than 15% of memory is available. The results go to the terminal and to `target/toolkit-comparison-*.md`.
+
+Results on an Apple Silicon Mac with 52 GB, 64 native moles and 20 s of video each (ranges where there were several runs):
+
+| | AWT | SWT | FFM | FFM + shadow |
+|---|---|---|---|---|
+| Window shadow | yes | probably not | no | yes |
+| Moles up in | 4.2 s | 4.4 s | 2.3–3.2 s | 2.5–2.6 s |
+| Memory per mole (system) | 206 MB | 24 MB | 13–21 MB | 15–17 MB |
+| Mole footprint | 230 MB | 18 MB | 15 MB | 15 MB |
+| Mole RSS | 120 MB | 98 MB | 83 MB | 83 MB |
+| GPU memory | +10.9 GB | +0.1 GB | about 0 | +0.2 GB |
+| GPU busy | 76% | 1% | 0% | 43–44% |
+| Window server CPU | 46% | 15% | 15–17% | 27–31% |
+| Moles' CPU, all 64 | 49% | 14% | 17–18% | 14–15% |
+
+Nearly all of an AWT mole's cost is GPU memory: each one sets up its own Metal pipeline. Shadows cost GPU time and WindowServer CPU, but little memory. GPU memory is system-wide, so other apps move it by a few hundred MB.
 
 ### Entrances
 

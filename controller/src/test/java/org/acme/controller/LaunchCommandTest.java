@@ -68,4 +68,11 @@ class LaunchCommandTest {
         assertTrue(result.getErrorOutput().contains("SWT moles can only show molecam's colours"),
                 result.getErrorOutput());
     }
+
+    @Test
+    @Launch({ "measure", "--mode", "NATIVE" })
+    void measuringNeverFails(LaunchResult result) {
+        // Run from the controller module, so there are no moles to measure; on a machine without a display, it says so
+        assertTrue(result.getOutput().contains("[mole-footprint]"), result.getOutput());
+    }
 }

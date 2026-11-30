@@ -44,22 +44,10 @@ class CapacityTest {
     }
 
     @Test
-    void aMeasuredFootprintIsUsed(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path executable = java.nio.file.Files.writeString(dir.resolve("mole-runner"), "");
-        java.nio.file.Path footprint = java.nio.file.Files.writeString(dir.resolve("mole-footprint.properties"),
-                "bytes-per-mole=314572800\n");
-        java.nio.file.Files.setLastModifiedTime(executable, java.nio.file.attribute.FileTime.fromMillis(1000));
-        assertEquals(300L << 20, Capacity.measuredNativeMoleBytes(footprint, executable).getAsLong());
-    }
-
-    @Test
-    void aFootprintOlderThanTheMoleIsIgnored(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
-        java.nio.file.Path footprint = java.nio.file.Files.writeString(dir.resolve("mole-footprint.properties"),
-                "bytes-per-mole=314572800\n");
-        java.nio.file.Path executable = java.nio.file.Files.writeString(dir.resolve("mole-runner"), "");
-        java.nio.file.Files.setLastModifiedTime(footprint, java.nio.file.attribute.FileTime.fromMillis(1000));
-        assertTrue(Capacity.measuredNativeMoleBytes(footprint, executable).isEmpty());
-        assertTrue(Capacity.measuredNativeMoleBytes(dir.resolve("missing"), executable).isEmpty());
+    void unmeasuredMolesGetTheEstimateForTheirMode() {
+        assertEquals(Capacity.NATIVE_MOLE_BYTES, Capacity.estimatedMoleBytes(MoleLauncher.Mode.NATIVE));
+        assertEquals(Capacity.JVM_MOLE_BYTES, Capacity.estimatedMoleBytes(MoleLauncher.Mode.JVM));
+        assertEquals(Capacity.JVM_MOLE_BYTES, Capacity.estimatedMoleBytes(MoleLauncher.Mode.LEYDEN));
     }
 
     @Test
