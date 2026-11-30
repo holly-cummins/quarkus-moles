@@ -214,7 +214,8 @@ public class MoleWindow {
         videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), rgb -> {
             colour = new Color(rgb);
             canvas.repaint();
-        }, () -> EventQueue.invokeLater(this::close)));
+        }, (dx, dy) -> EventQueue.invokeLater(() -> frame.setLocation(x + dx, y + dy)),
+                () -> EventQueue.invokeLater(this::close)));
         if (replacement) {
             entrance = new Entrance(entranceConfig, canvas, MOLE_BROWN);
             entrance.start();

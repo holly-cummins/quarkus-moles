@@ -44,6 +44,8 @@ import java.util.stream.Collectors;
  * <li>{@code +gapN}: N pixels between tiles, for any toolkit, such as {@code ffm+gap1}.
  * <li>{@code +fpsN}: the camera, and the colours sent to the moles, at N frames a second, for any toolkit, such as
  * {@code ffm+fps30}. Without it, the controller's default for the toolkit: 15 and 10 for AWT, 30 for the others.
+ * <li>{@code +wobble}: every mole's window moves, in a wave across the screen, on every frame, for any toolkit: what
+ * moving windows costs, as moles running away from the mouse pointer would.
  * </ul>
  * For example {@code --toolkits ffm,ffm+shadow,ffm+gap1,ffm+shadow+gap1,ffm+outline}, or
  * {@code --toolkits ffm+fps10,ffm+fps15,ffm+fps30}. The test picture runs at 30 frames a second, so more than that
@@ -84,11 +86,12 @@ public class CompareToolkits {
                 throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swt or ffm");
             }
             for (String variant : List.of(parts).subList(1, parts.length)) {
-                if (!variant.equals("shadow") && !variant.equals("outline") && !variant.matches("(gap|fps)\\d+")) {
+                if (!variant.equals("shadow") && !variant.equals("outline") && !variant.equals("wobble")
+                        && !variant.matches("(gap|fps)\\d+")) {
                     throw new IllegalArgumentException("Unknown variant +" + variant
-                            + "; use +shadow, +outline, +gapN or +fpsN, such as +gap1 or +fps30");
+                            + "; use +shadow, +outline, +wobble, +gapN or +fpsN, such as +gap1 or +fps30");
                 }
-                if (!parts[0].equals("ffm") && !variant.matches("(gap|fps)\\d+")) {
+                if (!parts[0].equals("ffm") && !variant.equals("wobble") && !variant.matches("(gap|fps)\\d+")) {
                     throw new IllegalArgumentException("+" + variant + " is only for FFM moles");
                 }
             }
@@ -219,6 +222,9 @@ public class CompareToolkits {
                 command.add("--" + option);
                 command.add(v.substring(option.length()));
             });
+        }
+        if (variants.contains("wobble")) {
+            command.add("--wobble");
         }
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
         // ffmpeg's moving test picture stands in for the webcam, at a webcam's 30 frames a second; the controller

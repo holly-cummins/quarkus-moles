@@ -35,10 +35,12 @@ final class X11Window implements NativeWindow {
     private static final FunctionDescriptor INT_OF_POINTER_LONG_POINTER = FunctionDescriptor.of(JAVA_INT, ADDRESS,
             JAVA_LONG, ADDRESS);
     private static final FunctionDescriptor INT_OF_POINTER_POINTER = FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS);
+    private static final FunctionDescriptor MOVE_WINDOW = FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT,
+            JAVA_INT);
 
     static final List<FunctionDescriptor> DOWNCALLS = List.of(INT, POINTER_OF_POINTER, INT_OF_POINTER,
             LONG_OF_POINTER_INT, CREATE_WINDOW, INTERN_ATOM, CHANGE_PROPERTY, INT_OF_POINTER_LONG,
-            INT_OF_POINTER_LONG_LONG, INT_OF_POINTER_LONG_POINTER, INT_OF_POINTER_POINTER);
+            INT_OF_POINTER_LONG_LONG, INT_OF_POINTER_LONG_POINTER, INT_OF_POINTER_POINTER, MOVE_WINDOW);
 
     private static final int OUTLINE_WIDTH = 1;
     /** A dark brown that reads as an edge against most colours. */
@@ -59,14 +61,18 @@ final class X11Window implements NativeWindow {
     private final MethodHandle xSetWindowBackground;
     private final MethodHandle xClearWindow;
     private final MethodHandle xFlush;
+    private final MethodHandle xMoveWindow;
     private final CountDownLatch closed = new CountDownLatch(1);
     private MemorySegment display;
     private long window;
+    private int x;
+    private int y;
 
     X11Window() {
         xSetWindowBackground = xlib("XSetWindowBackground", INT_OF_POINTER_LONG_LONG);
         xClearWindow = xlib("XClearWindow", INT_OF_POINTER_LONG);
         xFlush = xlib("XFlush", INT_OF_POINTER);
+        xMoveWindow = xlib("XMoveWindow", MOVE_WINDOW);
     }
 
     private MethodHandle xlib(String function, FunctionDescriptor shape) {
@@ -78,6 +84,8 @@ final class X11Window implements NativeWindow {
         // Shadows are up to the compositor, if there is one; X11 has no way to ask for one. An outline is the
         // window's own border, which X draws outside the window, so the window shrinks to make room for it.
         int outline = style.outline() ? OUTLINE_WIDTH : 0;
+        this.x = x;
+        this.y = y;
         try {
             // Colours change on the websocket's thread while this one waits
             int threads = (int) xlib("XInitThreads", INT).invokeExact();
@@ -156,6 +164,18 @@ final class X11Window implements NativeWindow {
         try {
             int ignored = (int) xSetWindowBackground.invokeExact(display, window, pixel(rgb));
             ignored = (int) xClearWindow.invokeExact(display, window);
+            ignored = (int) xFlush.invokeExact(display);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
+    public void offset(int dx, int dy) {
+        try {
+            int ignored = (int) xMoveWindow.invokeExact(display, window, x + dx, y + dy);
             ignored = (int) xFlush.invokeExact(display);
         } catch (RuntimeException | Error e) {
             throw e;

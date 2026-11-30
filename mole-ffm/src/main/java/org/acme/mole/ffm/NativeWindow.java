@@ -39,6 +39,9 @@ interface NativeWindow {
     /** Changes the window's colour, from any thread. */
     void setColour(int rgb);
 
+    /** Moves the window this far from where it opened, in pixels, right and down, from any thread. */
+    void offset(int dx, int dy);
+
     /** Closes the window, from any thread, and stops the mole. */
     void close();
 

@@ -1,5 +1,6 @@
 package org.acme.controller;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,7 +19,8 @@ import io.vertx.core.http.ServerWebSocketHandshake;
  * three bytes (blue, green, red), so the mole at the top left of the grid shows the top left of the picture, and so on.
  * <p>
  * A mole connects to {@code /video/<tile id>} and receives one binary message, its three bytes, whenever its colour
- * changes. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
+ * changes. With a {@link Wobble}, it also gets where to put its window, four bytes (see the moles' {@code ColourFeed}),
+ * whenever that changes. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
  * other moles or the camera.
  */
 public class VideoFeed {
@@ -31,8 +33,11 @@ public class VideoFeed {
 
     private final long minIntervalNanos;
     private final Set<Integer> tiles;
+    private final Wobble wobble;
+    private final long startNanos = System.nanoTime();
     private final Map<ServerWebSocket, Integer> moles = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
+    private final Map<ServerWebSocket, byte[]> lastOffset = new ConcurrentHashMap<>();
     private volatile byte[] latest;
     private long lastBroadcast;
     private volatile boolean held;
@@ -49,11 +54,17 @@ public class VideoFeed {
      *               and the GPU.
      */
     public VideoFeed(Grid grid, double maxFps) {
+        this(grid, maxFps, null);
+    }
+
+    /** @param wobble moves the moles' windows too, or null to leave them where they are */
+    public VideoFeed(Grid grid, double maxFps, Wobble wobble) {
         if (maxFps <= 0) {
             throw new IllegalArgumentException("The colour frame rate must be more than 0, not " + maxFps);
         }
         this.minIntervalNanos = (long) (1e9 / maxFps);
         this.tiles = grid.tiles().stream().map(Tile::id).collect(Collectors.toUnmodifiableSet());
+        this.wobble = wobble;
     }
 
     /** The width and height of the area the grid covers: the tiles and the gaps between them. */
@@ -145,6 +156,7 @@ public class VideoFeed {
     private void forget(ServerWebSocket socket) {
         moles.remove(socket);
         lastSent.remove(socket);
+        lastOffset.remove(socket);
     }
 
     private void send(ServerWebSocket socket, int id, byte[] frame) {
@@ -158,11 +170,18 @@ public class VideoFeed {
             lastSent.put(socket, colour);
             socket.writeBinaryMessage(Buffer.buffer(colour));
         }
+        if (wobble != null) {
+            int[] offset = wobble.offset(id, (System.nanoTime() - startNanos) / 1e9);
+            byte[] message = Buffer.buffer(4).appendShort((short) offset[0]).appendShort((short) offset[1]).getBytes();
+            if (!Arrays.equals(message, lastOffset.put(socket, message))) {
+                socket.writeBinaryMessage(Buffer.buffer(message));
+            }
+        }
     }
 
     /** The three bytes of a frame's {@code index}th pixel. */
     static byte[] pixel(byte[] frame, int index) {
-        return java.util.Arrays.copyOfRange(frame, index * 3, index * 3 + 3);
+        return Arrays.copyOfRange(frame, index * 3, index * 3 + 3);
     }
 
     private static boolean differs(byte[] a, byte[] b) {
@@ -186,5 +205,6 @@ public class VideoFeed {
         }
         moles.clear();
         lastSent.clear();
+        lastOffset.clear();
     }
 }

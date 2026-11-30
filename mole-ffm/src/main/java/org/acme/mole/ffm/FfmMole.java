@@ -64,7 +64,7 @@ public class FfmMole implements QuarkusApplication {
         window.open(x, y, width, height, new NativeWindow.Style(borderless, shadow.orElse(!borderless), outline),
                 "PID " + ProcessHandle.current().pid(), ColourFeed.MOLE_BROWN);
         ColourFeed.ready();
-        videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), window::setColour, window::close));
+        videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), window::setColour, window::offset, window::close));
         window.run();
         return 0;
     }

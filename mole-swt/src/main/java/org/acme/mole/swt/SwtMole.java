@@ -69,6 +69,11 @@ public class SwtMole {
                         shell.setBackground(colour(rgb));
                     }
                 }),
+                (dx, dy) -> display.asyncExec(() -> {
+                    if (!shell.isDisposed()) {
+                        shell.setLocation(x + dx, y + dy);
+                    }
+                }),
                 // Closing the last shell stops the application
                 () -> display.asyncExec(() -> {
                     if (!shell.isDisposed()) {

@@ -9,8 +9,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 /**
- * Molecam's feed, for moles that show nothing but a colour: the controller sends each mole one pixel per
- * message over a websocket, three bytes (blue, green, red). A message may arrive in several fragments.
+ * Molecam's feed: the controller sends each mole its pixel of the picture over a websocket, three bytes (blue,
+ * green, red) per message. It may also send where to put the mole's window, as an offset from its tile: four bytes,
+ * two signed 16-bit numbers (x then y, in pixels, big-endian). A message may arrive in several fragments.
  */
 public final class ColourFeed {
 
@@ -21,6 +22,12 @@ public final class ColourFeed {
     public static final int MOLE_BROWN = 0x8B5A2B;
 
     private ColourFeed() {
+    }
+
+    /** Takes a window offset from the feed. */
+    @FunctionalInterface
+    public interface OffsetConsumer {
+        void accept(int dx, int dy);
     }
 
     /** Tells the controller the mole is up. */
@@ -36,30 +43,43 @@ public final class ColourFeed {
      * @param onEnd    called once if the connection fails or closes, as the controller has gone
      */
     public static void connect(URI uri, IntConsumer onColour, Runnable onEnd) {
+        connect(uri, onColour, (dx, dy) -> {
+        }, onEnd);
+    }
+
+    /**
+     * Connects to the controller's feed for this mole, taking window offsets too.
+     *
+     * @param onOffset called with each offset of the window from its tile, in pixels, on the websocket's thread
+     */
+    public static void connect(URI uri, IntConsumer onColour, OffsetConsumer onOffset, Runnable onEnd) {
         AtomicBoolean ended = new AtomicBoolean();
         Runnable end = () -> {
             if (ended.compareAndSet(false, true)) {
                 onEnd.run();
             }
         };
-        byte[] pixel = new byte[3];
+        byte[] message = new byte[4];
         HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, new WebSocket.Listener() {
             private int filled;
 
             @Override
             public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
                 int size = data.remaining();
-                if (size > pixel.length - filled) {
-                    filled = 0; // Not a single pixel; wait for the next message
-                } else {
-                    data.get(pixel, filled, size);
+                if (size > message.length - filled) {
+                    filled = -message.length; // Not one of ours; skip to the end of the message
+                } else if (filled >= 0) {
+                    data.get(message, filled, size);
                     filled += size;
-                    if (last) {
-                        if (filled == pixel.length) {
-                            onColour.accept((pixel[2] & 0xff) << 16 | (pixel[1] & 0xff) << 8 | pixel[0] & 0xff);
-                        }
-                        filled = 0;
+                }
+                if (last) {
+                    if (filled == 3) {
+                        onColour.accept((message[2] & 0xff) << 16 | (message[1] & 0xff) << 8 | message[0] & 0xff);
+                    } else if (filled == 4) {
+                        onOffset.accept((short) (message[0] << 8 | message[1] & 0xff),
+                                (short) (message[2] << 8 | message[3] & 0xff));
                     }
+                    filled = 0;
                 }
                 webSocket.request(1);
                 return null;

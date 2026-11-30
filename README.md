@@ -128,6 +128,8 @@ java scripts/CompareToolkits.java --mode jvm --count 32 --toolkits awt,ffm --sec
 
 AWT windows on macOS always have a shadow (a plain AWT `Frame` has no way to turn it off), and borderless FFM moles have none, so they can differ in WindowServer and GPU load for that reason alone. `+fpsN` runs the camera and colours at N frames a second, for any toolkit, so `--toolkits ffm+fps10,ffm+fps30` shows what a faster picture costs. `--toolkits ffm,ffm+shadow` measures what shadows cost: `+shadow` gives the FFM moles shadows, through the `mole.shadow` setting (`MOLE_SHADOW=true` on the controller, which the moles inherit). Shadows make touching tiles look like separate windows, and there are two other ways to compare: `+gapN` leaves N pixels between tiles (the controller's `--gap`; any toolkit), and `+outline` gives FFM moles a thin dark line just inside their edge (`mole.outline`, `MOLE_OUTLINE`), a Core Animation layer border on macOS and the window's own border on X11.
 
+`+wobble` (any toolkit; the controller's `--wobble`) moves every mole's window on every frame, in a wave spreading out from the middle of the screen, a quarter of a tile each way: `--toolkits ffm,ffm+wobble` shows what moving windows costs, for moles that run away from the mouse pointer. Only the moles near the pointer would move, so this is the worst case.
+
 It refuses more than 100 moles without `--force`, and stops a run early if less than 15% of memory is available. The results go to the terminal and to `target/toolkit-comparison-*.md`.
 
 Results on an Apple Silicon Mac with 52 GB, 64 native moles and 20 s of video each (ranges where there were several runs):

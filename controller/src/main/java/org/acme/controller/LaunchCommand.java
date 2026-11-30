@@ -79,6 +79,10 @@ public class LaunchCommand implements Runnable {
                     + "15 and 10 for AWT, 30 for the others)")
     Integer fps;
 
+    @Option(names = "--wobble", description = "For molecam, an experiment: every mole's window moves, in a wave across "
+            + "the screen, to measure what moving hundreds of windows costs")
+    boolean wobble;
+
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
 
@@ -140,7 +144,7 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        VideoFeed feed = camera == null ? null : new VideoFeed(grid, colourFps);
+        VideoFeed feed = camera == null ? null : new VideoFeed(grid, colourFps, wobble ? new Wobble(grid) : null);
         if (camera != null) {
             System.out.printf("Camera at %d fps, colours to the moles at up to %d fps%n", cameraFps, colourFps);
         }

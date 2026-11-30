@@ -3,6 +3,7 @@ package org.acme.controller;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -104,6 +105,40 @@ class VideoFeedTest {
             assertFalse(received.isDone());
             feed.release();
             assertArrayEquals(new byte[] { 4, 5, 6 }, received.get(5, TimeUnit.SECONDS));
+        } finally {
+            feed.stop();
+            vertx.close();
+        }
+    }
+
+    @Test
+    void aWobblingFeedSendsEachMoleItsOffsetToo() throws Exception {
+        Vertx vertx = Vertx.vertx();
+        Grid grid = new Grid(3, 1, 40, 40, 0, 0, 0);
+        VideoFeed feed = new VideoFeed(grid, 1000, new Wobble(grid));
+        try {
+            int port = feed.listen(vertx, 0);
+            CompletableFuture<byte[]> offset = new CompletableFuture<>();
+            HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create(VideoFeed.url(port, 2)),
+                    new WebSocket.Listener() {
+                        @Override
+                        public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer data, boolean last) {
+                            if (data.remaining() == 4) {
+                                byte[] bytes = new byte[4];
+                                data.get(bytes);
+                                offset.complete(bytes);
+                            }
+                            ws.request(1);
+                            return null;
+                        }
+                    }).get(5, TimeUnit.SECONDS);
+            Thread.sleep(300);
+            feed.frame(new byte[9]);
+            ByteBuffer received = ByteBuffer.wrap(offset.get(5, TimeUnit.SECONDS));
+            // Tile 2 is right of the middle, so it only moves sideways, by at most a quarter of a tile
+            short dx = received.getShort();
+            assertEquals(0, received.getShort());
+            assertTrue(Math.abs(dx) <= 10, "dx " + dx);
         } finally {
             feed.stop();
             vertx.close();

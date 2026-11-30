@@ -26,10 +26,14 @@ import java.util.List;
  * method's own arguments, and has to be called with the exact C signature of the method; so there is one downcall
  * handle for each signature used. AppKit wants its windows used only from the process's first thread, the one that
  * {@link #open opens} and {@link #run runs} the window; colours from the websocket's thread are passed to it with
- * {@code performSelectorOnMainThread:}.
+ * {@code performSelectorOnMainThread:}. That can only pass an object, and moving a window takes a point, a struct, so a
+ * move is wrapped in an {@code NSInvocation}, which is an object, and the first thread is asked to invoke it.
  */
 final class AppKitWindow implements NativeWindow {
 
+    /** NSPoint: x and y, as CGFloats. */
+    private static final StructLayout POINT = MemoryLayout.structLayout(JAVA_DOUBLE.withName("x"),
+            JAVA_DOUBLE.withName("y"));
     /** NSRect: origin x and y, then width and height, as CGFloats, which are doubles on 64-bit macOS. */
     private static final StructLayout RECT = MemoryLayout.structLayout(JAVA_DOUBLE.withName("x"),
             JAVA_DOUBLE.withName("y"), JAVA_DOUBLE.withName("width"), JAVA_DOUBLE.withName("height"));
@@ -59,10 +63,13 @@ final class AppKitWindow implements NativeWindow {
             ADDRESS, JAVA_BOOLEAN);
     private static final FunctionDescriptor SEND_DETACH_THREAD = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS,
             ADDRESS, ADDRESS);
+    private static final FunctionDescriptor SEND_FOR_OBJECT = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+    private static final FunctionDescriptor SEND_ARGUMENT = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS,
+            JAVA_LONG);
 
     static final List<FunctionDescriptor> DOWNCALLS = List.of(POINTER, POINTER_OF_POINTER, VOID_OF_POINTER, INT,
             RECT_OF_INT, POINTER_OF_COLOUR, SEND, SEND_VOID, SEND_LONG, SEND_BOOL, SEND_DOUBLE, SEND_OBJECT, SEND_STRING, SEND_COLOUR,
-            SEND_INIT_WINDOW, SEND_ON_MAIN_THREAD, SEND_DETACH_THREAD);
+            SEND_INIT_WINDOW, SEND_ON_MAIN_THREAD, SEND_DETACH_THREAD, SEND_FOR_OBJECT, SEND_ARGUMENT);
 
     /** NSApplicationActivationPolicyAccessory: no Dock icon or menu bar, but its windows show and take clicks. */
     private static final long ACCESSORY = 1;
@@ -96,6 +103,8 @@ final class AppKitWindow implements NativeWindow {
     private final MethodHandle sendObject = linker.downcallHandle(msgSend, SEND_OBJECT);
     private final MethodHandle sendColour = linker.downcallHandle(msgSend, SEND_COLOUR);
     private final MethodHandle sendOnMainThread = linker.downcallHandle(msgSend, SEND_ON_MAIN_THREAD);
+    private final MethodHandle sendForObject = linker.downcallHandle(msgSend, SEND_FOR_OBJECT);
+    private final MethodHandle sendArgument = linker.downcallHandle(msgSend, SEND_ARGUMENT);
 
     private final MemorySegment nsColor;
     private final MemorySegment colorWithSrgb;
@@ -103,6 +112,18 @@ final class AppKitWindow implements NativeWindow {
     private final MemorySegment setBackgroundColor;
     private final MemorySegment display;
     private final MemorySegment terminate;
+    private final MemorySegment nsInvocation;
+    private final MemorySegment invocationWithSignature;
+    private final MemorySegment setTarget;
+    private final MemorySegment setSelector;
+    private final MemorySegment setArgument;
+    private final MemorySegment retainArguments;
+    private final MemorySegment invoke;
+    private final MemorySegment setFrameOrigin;
+    /** The window's origin as it opened, in AppKit's coordinates, from the bottom left. */
+    private double originX;
+    private double originY;
+    private MemorySegment moveSignature;
     private MemorySegment application;
     private MemorySegment window;
 
@@ -117,6 +138,14 @@ final class AppKitWindow implements NativeWindow {
             setBackgroundColor = selector("setBackgroundColor:");
             display = selector("display");
             terminate = selector("terminate:");
+            nsInvocation = objcClass("NSInvocation");
+            invocationWithSignature = selector("invocationWithMethodSignature:");
+            setTarget = selector("setTarget:");
+            setSelector = selector("setSelector:");
+            setArgument = selector("setArgument:atIndex:");
+            retainArguments = selector("retainArguments");
+            invoke = selector("invoke");
+            setFrameOrigin = selector("setFrameOrigin:");
         } catch (Throwable e) {
             throw failed(e);
         }
@@ -152,12 +181,18 @@ final class AppKitWindow implements NativeWindow {
             frame.set(JAVA_DOUBLE, 8, screenHeight - y - height);
             frame.set(JAVA_DOUBLE, 16, width);
             frame.set(JAVA_DOUBLE, 24, height);
+            originX = x;
+            originY = screenHeight - y - height;
 
             MemorySegment allocated = (MemorySegment) send.invokeExact(objcClass("NSWindow"), selector("alloc"));
             window = (MemorySegment) linker.downcallHandle(msgSend, SEND_INIT_WINDOW).invokeExact(allocated,
                     selector("initWithContentRect:styleMask:backing:defer:"), frame,
                     borderless ? BORDERLESS : TITLED, BACKING_BUFFERED, false);
             sendBool.invokeExact(window, selector("setReleasedWhenClosed:"), false);
+            moveSignature = (MemorySegment) sendForObject.invokeExact(window,
+                    selector("methodSignatureForSelector:"), setFrameOrigin);
+            // Kept for the life of the window, rather than autoreleased with the pool this runs in
+            moveSignature = (MemorySegment) send.invokeExact(moveSignature, selector("retain"));
             sendBool.invokeExact(window, selector("setOpaque:"), true);
             // Tiles touch, so each shadow falls on the neighbouring tiles, and is blended again whenever they change
             sendBool.invokeExact(window, selector("setHasShadow:"), style.shadow());
@@ -195,6 +230,28 @@ final class AppKitWindow implements NativeWindow {
             // NSColor can be made on any thread; the window takes it on the first thread, then redraws
             sendOnMainThread.invokeExact(window, performOnMainThread, setBackgroundColor, colour(rgb), false);
             sendOnMainThread.invokeExact(window, performOnMainThread, display, MemorySegment.NULL, false);
+            poolPop.invokeExact(pool);
+        } catch (Throwable e) {
+            throw failed(e);
+        }
+    }
+
+    @Override
+    public void offset(int dx, int dy) {
+        try (Arena call = Arena.ofConfined()) {
+            MemorySegment pool = (MemorySegment) poolPush.invokeExact();
+            // [window setFrameOrigin:point], packed up to run on the first thread; AppKit measures y upwards
+            MemorySegment point = call.allocate(POINT);
+            point.set(JAVA_DOUBLE, 0, originX + dx);
+            point.set(JAVA_DOUBLE, 8, originY - dy);
+            MemorySegment invocation = (MemorySegment) sendForObject.invokeExact(nsInvocation,
+                    invocationWithSignature, moveSignature);
+            sendObject.invokeExact(invocation, setTarget, window);
+            sendObject.invokeExact(invocation, setSelector, setFrameOrigin);
+            // Arguments 0 and 1 are the receiver and the selector; the invocation copies the point
+            sendArgument.invokeExact(invocation, setArgument, point, 2L);
+            sendVoid.invokeExact(invocation, retainArguments);
+            sendOnMainThread.invokeExact(invocation, performOnMainThread, invoke, MemorySegment.NULL, false);
             poolPop.invokeExact(pool);
         } catch (Throwable e) {
             throw failed(e);
