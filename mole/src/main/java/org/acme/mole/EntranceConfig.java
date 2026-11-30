@@ -20,7 +20,7 @@ public interface EntranceConfig {
 
     Ripples ripples();
 
-    /** The background starts in this colour and fades back to the mole's brown. */
+    /** The background starts in this colour and fades back to the mole's black. */
     interface Flash {
 
         @WithDefault("#FFE066")

@@ -44,6 +44,13 @@ public interface GameConfig {
     @WithDefault("20")
     int gap();
 
+    /**
+     * How much of its tile each mole's window fills, as a percentage of each side, centred on the tile;
+     * {@code --window-size} overrides it. Molecam's are smaller than their tiles, so they stand apart like pixels.
+     */
+    @WithDefault("100")
+    int windowSize();
+
     /** The port the controller serves molecam's video on, for the moles to connect to. Only this machine can connect. */
     @WithDefault("8765")
     int videoPort();

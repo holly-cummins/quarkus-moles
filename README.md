@@ -109,7 +109,7 @@ The controller reads the camera with [ffmpeg](https://ffmpeg.org) (which must be
 
 Choosing the camera: `--camera DEVICE` (or `MOLES_CAMERA_DEVICE`), as ffmpeg names it. The defaults are `/dev/video0` with `v4l2` on Linux, and `0` with `avfoundation` on macOS; on Windows, name the camera yourself (`dshow`, for example `video=Integrated Camera`). The other settings are in the `moles.camera.*` configuration, which environment variables set (`MOLES_CAMERA_FORMAT`, `MOLES_CAMERA_INPUT_OPTIONS`, `MOLES_CAMERA_FPS`, `MOLES_CAMERA_MIRROR`), and `moles.video-port` (`MOLES_VIDEO_PORT`, default 8765). If ffmpeg can't open the camera with its defaults but lists what the camera supports (a wrong frame rate or size, say, or a pixel format), the controller picks a supported mode and tries again, unless you've set those options yourself. Some cameras need input options, such as `-framerate 30 -pixel_format uyvy422` for macOS. To try it without a camera, use ffmpeg's test pattern, which needs `-re` to run in real time: `MOLES_CAMERA_FORMAT=lavfi MOLES_CAMERA_INPUT_OPTIONS=-re MOLES_CAMERA_DEVICE="testsrc2=size=640x480:rate=15"`.
 
-The profile also sets `--borderless` and `--gap 0` (`moles.borderless`, `moles.gap`), and picks how many moles as above; `--count` changes that. The moles are always on top but never take focus, so Ctrl-C still reaches the terminal you started it from.
+The profile also sets `--borderless`, `--gap 0` and `--window-size 70` (`moles.borderless`, `moles.gap`, `moles.window-size`): each window fills 70% of its tile each way, in the middle, so the moles stand apart like the pixels of a screen; `--window-size 100` makes them touch. By default the games' windows fill their tiles. It picks how many moles as above; `--count` changes that. The moles are always on top but never take focus, so Ctrl-C still reaches the terminal you started it from.
 
 #### Comparing toolkits
 
@@ -156,7 +156,7 @@ The entrance is configurable. Moles inherit the controller's environment, so set
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `MOLE_ENTRANCE_FLASH_COLOUR` | `#FFE066` | Colour the background flashes to, before fading back to brown |
+| `MOLE_ENTRANCE_FLASH_COLOUR` | `#FFE066` | Colour the background flashes to, before fading back to black |
 | `MOLE_ENTRANCE_FLASH_MILLIS` | `600` | How long the fade takes; `0` turns the flash off |
 | `MOLE_ENTRANCE_RIPPLES_COLOUR` | `#4695EB` | Colour of the rings |
 | `MOLE_ENTRANCE_RIPPLES_COUNT` | `3` | How many rings; `0` turns them off |

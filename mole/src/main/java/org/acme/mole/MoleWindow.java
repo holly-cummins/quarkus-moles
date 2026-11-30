@@ -57,7 +57,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @Singleton
 public class MoleWindow {
 
-    private static final Color MOLE_BROWN = new Color(0x8B, 0x5A, 0x2B);
+    private static final Color BACKGROUND = new Color(ColourFeed.BACKGROUND);
     private static final Color TEXT = new Color(0xFF, 0xF4, 0xE0);
     private static final String QUARKUS_CAPTION = "Quarkus started in";
     private static final String PAINT_CAPTION = "window painted in";
@@ -185,7 +185,7 @@ public class MoleWindow {
         frame.setAlwaysOnTop(true);
         frame.setFocusableWindowState(false);
         frame.setAutoRequestFocus(false);
-        frame.setBackground(MOLE_BROWN);
+        frame.setBackground(BACKGROUND);
         frame.setBounds(x, y, width, height);
         canvas = new Canvas() {
             @Override
@@ -199,7 +199,7 @@ public class MoleWindow {
                 MoleWindow.this.paint((Graphics2D) g);
             }
         };
-        canvas.setBackground(MOLE_BROWN);
+        canvas.setBackground(BACKGROUND);
         frame.add(canvas);
         frame.addWindowListener(new WindowAdapter() {
             @Override
@@ -224,7 +224,7 @@ public class MoleWindow {
         }, (dx, dy) -> EventQueue.invokeLater(() -> frame.setLocation(x + dx, y + dy)),
                 () -> EventQueue.invokeLater(this::close)));
         if (replacement) {
-            entrance = new Entrance(entranceConfig, canvas, MOLE_BROWN);
+            entrance = new Entrance(entranceConfig, canvas, BACKGROUND);
             entrance.start();
         }
         autoClickAfterMillis.ifPresent(delay -> Thread.ofPlatform().daemon().name("mole-auto-click").start(() -> {
@@ -290,13 +290,13 @@ public class MoleWindow {
 
     private void draw(Graphics2D g, Rectangle area) {
         if (videoUrl.isPresent()) {
-            // Nothing else, so the colour is all there is to see; brown until the first arrives
+            // Nothing else, so the colour is all there is to see; black until the first arrives
             Color shown = colour;
-            g.setColor(shown != null ? shown : MOLE_BROWN);
+            g.setColor(shown != null ? shown : BACKGROUND);
             g.fillRect(area.x, area.y, area.width, area.height);
             return;
         }
-        g.setColor(entrance != null ? entrance.background() : MOLE_BROWN);
+        g.setColor(entrance != null ? entrance.background() : BACKGROUND);
         g.fillRect(area.x, area.y, area.width, area.height);
         if (entrance != null) {
             entrance.paint(g, area);

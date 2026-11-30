@@ -65,33 +65,40 @@ public class MoleLauncher {
     private final boolean quiet;
     private final Mode mode;
     private final boolean borderless;
+    private final int windowSize;
     private final int videoPort;
     private final boolean video;
     private final List<String> profiles;
 
     /**
      * @param toolkit what the moles draw with; all but AWT can only show molecam's colours
+     * @param windowSize how much of its tile a mole's window fills, as a percentage of each side, centred on the tile
      * @param videoPort the port of the controller's feed, if the moles connect to it, or -1
      * @param video     whether the moles show molecam's colours from the feed, rather than playing a game and taking
      *                  only where to put their windows
      * @param profiles the controller's active config profiles. Any besides Quarkus's own are passed to each mole, so
      *                 the moles can have settings for the game too, such as {@code %apocalypse.mole...}.
      */
-    public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean video,
+    public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int windowSize, int videoPort, boolean video,
             List<String> profiles) {
-        this(toolkit, mode, borderless, videoPort, video, profiles, false);
+        this(toolkit, mode, borderless, windowSize, videoPort, video, profiles, false);
+        if (windowSize < 1 || windowSize > 100) {
+            throw new IllegalArgumentException("The window size is a percentage of the tile, from 1 to 100, not "
+                    + windowSize);
+        }
         if (toolkit.onlyColours() && (videoPort < 0 || !video)) {
             throw new IllegalArgumentException(toolkit + " moles can only show molecam's colours: use the molecam "
                     + "profile");
         }
     }
 
-    private MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean video,
-            List<String> profiles, boolean quiet) {
+    private MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int windowSize, int videoPort,
+            boolean video, List<String> profiles, boolean quiet) {
         this.quiet = quiet;
         this.toolkit = toolkit;
         this.mode = resolve(toolkit, mode);
         this.borderless = borderless;
+        this.windowSize = windowSize;
         this.videoPort = videoPort;
         this.video = video;
         this.profiles = profiles.stream().filter(profile -> !BUILT_IN_PROFILES.contains(profile)).toList();
@@ -102,7 +109,7 @@ public class MoleLauncher {
      * whose output is thrown away.
      */
     static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode, int videoPort) {
-        return new MoleLauncher(toolkit, mode, true, videoPort, true, List.of(), true);
+        return new MoleLauncher(toolkit, mode, true, 100, videoPort, true, List.of(), true);
     }
 
     public Mode mode() {
@@ -126,7 +133,7 @@ public class MoleLauncher {
      *                        long it took to appear
      */
     public List<String> command(Tile tile, boolean target, boolean replacement, long spawnedAtMicros) {
-        Map<String, Object> properties = geometry(tile);
+        Map<String, Object> properties = geometry(tile.shrunk(windowSize));
         properties.put("mole.borderless", borderless);
         properties.put("mole.target", target);
         properties.put("mole.replacement", replacement);

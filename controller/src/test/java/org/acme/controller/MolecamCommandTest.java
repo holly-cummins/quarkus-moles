@@ -16,17 +16,18 @@ import org.junit.jupiter.api.Test;
 class MolecamCommandTest {
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
-            "--camera", "/dev/video7", "-n", "16" })
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "awt", "--screen-width", "1920",
+            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "16" })
     void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
-        // 16 slots of 480x270, with no gaps, fill the screen
+        // 16 slots of 480x270, with no gaps, fill the screen; each window is 70% of its tile each way, in the middle
         assertEquals(16, moles.size(), String.join("\n", moles));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.borderless=true")));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-url=ws://127.0.0.1:8765/video/")));
         assertTrue(moles.get(5).contains("-Dmole.video-url=ws://127.0.0.1:8765/video/5 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.target=false")));
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=480 -Dmole.height=270")));
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=336 -Dmole.height=189")));
+        assertTrue(moles.get(5).contains("-Dmole.x=552 -Dmole.y=310 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dquarkus.profile=molecam")));
 
         String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
@@ -38,7 +39,7 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
-            "--camera", "/dev/video7", "-n", "12" })
+            "--camera", "/dev/video7", "-n", "12", "--window-size", "100" })
     void eachMoleIsOnePixel(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(12, moles.size(), String.join("\n", moles));
@@ -81,5 +82,13 @@ class MolecamCommandTest {
                 .orElseThrow();
         assertTrue(mole.contains(" --enable-native-access=ALL-UNNAMED "), mole);
         assertTrue(mole.endsWith(" -jar mole-swt/target/quarkus-app/quarkus-run.jar"), mole);
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "16", "--window-size", "100" })
+    void windowsCanFillTheirTiles(LaunchResult result) {
+        List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=480 -Dmole.height=270")));
     }
 }

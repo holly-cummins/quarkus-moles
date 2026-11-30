@@ -104,7 +104,7 @@ public enum Toolkit {
     /**
      * Whether molecam holds the video back until every mole is up. Hundreds of AWT moles painting while the rest are
      * still opening load a Mac's GPU, so they wait; the others hardly touch the GPU, so their picture fills in as they
-     * come up rather than staying brown for the minute it can take to open hundreds of windows.
+     * come up rather than staying black for the minute it can take to open hundreds of windows.
      */
     boolean holdsVideoUntilAllUp() {
         return this == AWT;

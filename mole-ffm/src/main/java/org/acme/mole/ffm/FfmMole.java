@@ -54,7 +54,7 @@ public class FfmMole implements QuarkusApplication {
     @ConfigProperty(name = "mole.outline", defaultValue = "false")
     boolean outline;
 
-    /** The controller's websocket for this mole; without it, the mole stays brown until it is stopped. */
+    /** The controller's websocket for this mole; without it, the mole stays black until it is stopped. */
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
 
@@ -62,7 +62,7 @@ public class FfmMole implements QuarkusApplication {
     public int run(String... args) {
         NativeWindow window = NativeWindow.forThisOs();
         window.open(x, y, width, height, new NativeWindow.Style(borderless, shadow.orElse(!borderless), outline),
-                "PID " + ProcessHandle.current().pid(), ColourFeed.MOLE_BROWN);
+                "PID " + ProcessHandle.current().pid(), ColourFeed.BACKGROUND);
         ColourFeed.ready();
         videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), window::setColour, window::offset, window::close));
         window.run();

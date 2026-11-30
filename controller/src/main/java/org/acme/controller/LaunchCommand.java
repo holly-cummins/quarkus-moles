@@ -48,6 +48,11 @@ public class LaunchCommand implements Runnable {
     @Option(names = "--gap", description = "Pixels between tiles (default: moles.gap, 20, or 0 for molecam)")
     Integer gap;
 
+    @Option(names = "--window-size", description = "How much of its tile each mole's window fills, as a percentage "
+            + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100, or 70 for "
+            + "molecam)")
+    Integer windowSize;
+
     @Option(names = "--screen-width", defaultValue = "1920", description = "Screen width in pixels (default: ${DEFAULT-VALUE})")
     int screenWidth;
 
@@ -115,6 +120,7 @@ public class LaunchCommand implements Runnable {
                 }
             }
             launcher = new MoleLauncher(chosen, mode, borderless,
+                    windowSize != null ? windowSize : config.windowSize(),
                     feeds ? config.videoPort() : -1, game.showsVideo(), smallRyeConfig.getProfiles());
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());

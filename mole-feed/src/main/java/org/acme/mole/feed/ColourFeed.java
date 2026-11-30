@@ -18,8 +18,8 @@ public final class ColourFeed {
     /** What a mole prints on its own line once its window is up, so the controller knows. */
     public static final String READY = "mole-ready";
 
-    /** The colour a mole shows until the first frame arrives, as 0xRRGGBB. */
-    public static final int MOLE_BROWN = 0x8B5A2B;
+    /** A mole's background, and the colour it shows until the first frame arrives, as 0xRRGGBB: black. */
+    public static final int BACKGROUND = 0x000000;
 
     private ColourFeed() {
     }

@@ -40,7 +40,7 @@ public class SwtMole {
     @ConfigProperty(name = "mole.borderless", defaultValue = "false")
     boolean borderless;
 
-    /** The controller's websocket for this mole; without it, the mole stays brown until it is closed. */
+    /** The controller's websocket for this mole; without it, the mole stays black until it is closed. */
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
 
@@ -53,7 +53,7 @@ public class SwtMole {
         // ON_TOP: float above other apps' windows. NO_FOCUS: don't take keyboard focus from whatever the user is doing.
         shell = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | (borderless ? SWT.NO_TRIM : SWT.SHELL_TRIM));
         shell.setText("PID " + ProcessHandle.current().pid());
-        shell.setBackground(colour(ColourFeed.MOLE_BROWN));
+        shell.setBackground(colour(ColourFeed.BACKGROUND));
         shell.setBounds(x, y, width, height);
         shell.addPaintListener(e -> {
             if (!painted) {
