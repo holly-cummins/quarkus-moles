@@ -31,7 +31,7 @@ Run from the repository root, because the controller finds the mole under `mole/
 java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --screen-width 1920 --screen-height 1080
 ```
 
-`--count` is roughly how many slots you want. The controller works out the rows and columns, and rounds the count up to fill the last row, so 7 becomes a 3x3 grid of 9. By default each tile has the screen's aspect ratio. Add `--square` for square tiles, as the video needs.
+`--count` is roughly how many slots you want. The controller works out the rows and columns, and rounds the count up to fill the last row, so 7 becomes a 3x3 grid of 9. By default each tile has the screen's aspect ratio. Add `--square` for square tiles.
 
 Add `--sparseness 30` to leave 30% of the slots empty at the start, chosen at random. Whenever a mole closes, a new one opens in a random empty slot, and the slot it left becomes empty. With no empty slots, the new mole takes the old one's place.
 
@@ -74,6 +74,20 @@ java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run
 Native moles start so fast that the screen fills in about a second and a half. With `--mode JVM` you get several seconds and a fighting chance.
 
 The profile's settings are in `controller/src/main/resources/application.properties` (`%apocalypse.moles.*`). The controller passes the profile on to each mole, so moles have `%apocalypse` settings too, in `mole/src/main/resources/application.properties`; in mole apocalypse, new moles flash red.
+
+### Molecam
+
+Start the controller with the `molecam` profile, and the moles tile the screen, with no window borders or gaps, and together show your webcam:
+
+```
+java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch
+```
+
+The controller reads the camera with [ffmpeg](https://ffmpeg.org) (which must be on the `PATH`), mirrors the picture, scales and crops it to cover the grid, and cuts each frame into tiles. It serves the tiles over websockets, on `127.0.0.1` only. Each mole is started with a `-Dmole.video-url=ws://127.0.0.1:8765/video/<tile id>` and shows the frames it receives. A mole that can't keep up skips frames, without holding up the others. When the controller stops (Ctrl-C), the moles' connections close, and so do the moles. Nothing in molecam is a target.
+
+Choosing the camera: `--camera DEVICE` (or `MOLES_CAMERA_DEVICE`), as ffmpeg names it. The defaults are `/dev/video0` with `v4l2` on Linux, and `0` with `avfoundation` on macOS; on Windows, name the camera yourself (`dshow`, for example `video=Integrated Camera`). The other settings are in the `moles.camera.*` configuration, which environment variables set (`MOLES_CAMERA_FORMAT`, `MOLES_CAMERA_INPUT_OPTIONS`, `MOLES_CAMERA_FPS`, `MOLES_CAMERA_MIRROR`), and `moles.video-port` (`MOLES_VIDEO_PORT`, default 8765). Some cameras need input options, such as `-framerate 30 -pixel_format uyvy422` for macOS. To try it without a camera, use ffmpeg's test pattern, which needs `-re` to run in real time: `MOLES_CAMERA_FORMAT=lavfi MOLES_CAMERA_INPUT_OPTIONS=-re MOLES_CAMERA_DEVICE="testsrc2=size=640x480:rate=15"`.
+
+The profile also sets `--borderless` and `--gap 0` (`moles.borderless`, `moles.gap`), and asks for 16 tiles; `--count` changes that. The moles are always on top but never take focus, so Ctrl-C still reaches the terminal you started it from.
 
 ### Entrances
 

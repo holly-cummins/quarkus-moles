@@ -60,15 +60,18 @@ public class MoleLauncher {
 
     private final Mode mode;
     private final boolean borderless;
+    private final int videoPort;
     private final List<String> profiles;
 
     /**
+     * @param videoPort the port of the controller's video server, if the moles show video, or -1
      * @param profiles the controller's active config profiles. Any besides Quarkus's own are passed to each mole, so
      *                 the moles can have settings for the game too, such as {@code %apocalypse.mole...}.
      */
-    public MoleLauncher(Mode mode, boolean borderless, List<String> profiles) {
+    public MoleLauncher(Mode mode, boolean borderless, int videoPort, List<String> profiles) {
         this.mode = resolve(mode);
         this.borderless = borderless;
+        this.videoPort = videoPort;
         this.profiles = profiles.stream().filter(profile -> !BUILT_IN_PROFILES.contains(profile)).toList();
     }
 
@@ -89,6 +92,9 @@ public class MoleLauncher {
         properties.put("mole.target", target);
         properties.put("mole.replacement", replacement);
         properties.put("mole.spawned-at", spawnedAtMicros);
+        if (videoPort >= 0) {
+            properties.put("mole.video-url", VideoFeed.url(videoPort, tile.id()));
+        }
         return command(properties);
     }
 

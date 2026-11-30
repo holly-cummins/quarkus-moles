@@ -1,6 +1,8 @@
 package org.acme.controller;
 
 import io.smallrye.config.ConfigMapping;
+import java.util.Optional;
+
 import io.smallrye.config.WithDefault;
 
 /**
@@ -21,4 +23,42 @@ public interface GameConfig {
     /** Percentage of slots to leave empty at the start; {@code --sparseness} overrides it. */
     @WithDefault("0")
     int sparseness();
+
+    /** Whether moles have no window decorations; {@code --borderless} turns it on too. */
+    @WithDefault("false")
+    boolean borderless();
+
+    /** Whether tiles are square; {@code --square} turns it on too. */
+    @WithDefault("false")
+    boolean square();
+
+    /** Pixels between tiles; {@code --gap} overrides it. */
+    @WithDefault("20")
+    int gap();
+
+    /** The port the controller serves molecam's video on, for the moles to connect to. Only this machine can connect. */
+    @WithDefault("8765")
+    int videoPort();
+
+    /** The webcam, for the {@code molecam} profile. */
+    CameraConfig camera();
+
+    interface CameraConfig {
+
+        /** ffmpeg's input format. The default depends on the OS: v4l2 on Linux, avfoundation on macOS, dshow on Windows. */
+        Optional<String> format();
+
+        /** The camera, as ffmpeg's input names it; {@code --camera} overrides it. The default is /dev/video0 on Linux, 0 on macOS. */
+        Optional<String> device();
+
+        /** Extra ffmpeg input options, such as {@code -framerate 30 -pixel_format uyvy422} for some Mac cameras. */
+        Optional<String> inputOptions();
+
+        @WithDefault("15")
+        int fps();
+
+        /** Flip the picture, like a mirror, so people see themselves as they expect to. */
+        @WithDefault("true")
+        boolean mirror();
+    }
 }

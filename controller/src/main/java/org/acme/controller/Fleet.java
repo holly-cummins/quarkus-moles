@@ -44,7 +44,7 @@ public class Fleet {
     public synchronized int start() {
         List<Tile> initial = board.initial();
         Tile target = initial.get(ThreadLocalRandom.current().nextInt(initial.size()));
-        initial.forEach(tile -> launch(tile, game.everyMoleIsATarget() || tile.equals(target), false));
+        initial.forEach(tile -> launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false));
         return moles;
     }
 
@@ -105,7 +105,7 @@ public class Fleet {
 
     /** Waits until the fleet is stopped, or until no moles are left because none could be relaunched. */
     public synchronized void await() throws InterruptedException {
-        while (!stopped && !(moles == 0 && game.replacesClosedMoles())) {
+        while (!stopped && !(moles == 0 && !game.spawns())) {
             wait();
         }
     }

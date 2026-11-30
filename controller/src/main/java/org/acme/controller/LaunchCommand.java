@@ -1,6 +1,10 @@
 package org.acme.controller;
 
+import java.io.IOException;
+import java.util.concurrent.ExecutionException;
+
 import io.smallrye.config.SmallRyeConfig;
+import io.vertx.core.Vertx;
 import jakarta.inject.Inject;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -21,6 +25,9 @@ public class LaunchCommand implements Runnable {
     GameConfig config;
 
     @Inject
+    Vertx vertx;
+
+    @Inject
     SmallRyeConfig smallRyeConfig;
 
     @Option(names = { "-n", "--count" },
@@ -33,12 +40,12 @@ public class LaunchCommand implements Runnable {
                     + "(default: moles.sparseness, 0 for whack-a-mole)")
     Integer sparseness;
 
-    @Option(names = "--square", description = "Make the tiles square, as the video needs. "
+    @Option(names = "--square", description = "Make the tiles square. "
             + "By default tiles take the screen's aspect ratio.")
     boolean square;
 
-    @Option(names = "--gap", defaultValue = "20", description = "Pixels between tiles (default: ${DEFAULT-VALUE})")
-    int gap;
+    @Option(names = "--gap", description = "Pixels between tiles (default: moles.gap, 20, or 0 for molecam)")
+    Integer gap;
 
     @Option(names = "--screen-width", defaultValue = "1920", description = "Screen width in pixels (default: ${DEFAULT-VALUE})")
     int screenWidth;
@@ -50,8 +57,14 @@ public class LaunchCommand implements Runnable {
             description = "How to run moles: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}, which picks native if it has been built)")
     MoleLauncher.Mode mode;
 
-    @Option(names = "--borderless", description = "Remove window decorations, so tiles sit flush")
+    @Option(names = "--borderless", description = "Remove window decorations, so tiles sit flush "
+            + "(default: moles.borderless, which molecam sets)")
     boolean borderless;
+
+    @Option(names = "--camera", paramLabel = "DEVICE",
+            description = "For molecam: which webcam to use, as ffmpeg names it, such as /dev/video2 on Linux or 1 on "
+                    + "macOS (default: moles.camera.device)")
+    String camera;
 
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
@@ -62,16 +75,22 @@ public class LaunchCommand implements Runnable {
     @Override
     public void run() {
         Game game = config.game();
-        double aspectRatio = square ? 1.0 : (double) screenWidth / screenHeight;
+        double aspectRatio = square || config.square() ? 1.0 : (double) screenWidth / screenHeight;
+        boolean borderless = this.borderless || config.borderless();
         Grid grid;
         Board board;
+        Camera camera = null;
         try {
-            grid = Grid.fit(count != null ? count : config.count(), screenWidth, screenHeight, aspectRatio, gap);
+            grid = Grid.fit(count != null ? count : config.count(), screenWidth, screenHeight, aspectRatio,
+                    gap != null ? gap : config.gap());
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
-        } catch (IllegalArgumentException e) {
+            if (game.showsVideo()) {
+                int[] size = VideoFeed.videoSize(grid);
+                camera = new Camera(Camera.Settings.resolve(config.camera(), this.camera), size[0], size[1]);
+            }        } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
-        MoleLauncher launcher = new MoleLauncher(mode, borderless, smallRyeConfig.getProfiles());
+        MoleLauncher launcher = new MoleLauncher(mode, borderless, game.showsVideo() ? config.videoPort() : -1, smallRyeConfig.getProfiles());
         if (!dryRun) {
             try {
                 launcher.checkBuilt();
@@ -84,16 +103,42 @@ public class LaunchCommand implements Runnable {
             // A real launch picks a random target; a dry run makes the first mole the target, so the output is stable
             Tile target = board.initial().getFirst();
             board.initial().forEach(tile -> System.out.println(String.join(" ", launcher.command(tile,
-                    game.everyMoleIsATarget() || tile.equals(target), false, MoleLauncher.nowMicros()))));
+                    game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false, MoleLauncher.nowMicros()))));
+            if (camera != null) {
+                System.out.println(String.join(" ", camera.command()));
+            }
             return;
         }
 
+        VideoFeed feed = camera == null ? null : new VideoFeed(grid, camera.width());
         Fleet fleet = new Fleet(board, launcher, game);
         Spawner spawner = new Spawner(fleet, () -> gameOver(fleet));
+        Camera webcam = camera;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             spawner.stop();
+            if (webcam != null) {
+                webcam.stop();
+                feed.stop();
+            }
             fleet.stop();
         }));
+        if (camera != null) {
+            // The video server is up before the moles start, so they can connect as soon as they can
+            try {
+                feed.listen(vertx, config.videoPort());
+                camera.start(feed::frame, reason -> {
+                    if (reason != null) {
+                        System.err.println(reason);
+                    }
+                    fleet.stop();
+                });
+            } catch (IOException | ExecutionException e) {
+                throw new ParameterException(spec.commandLine(), e.getMessage());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
 
         if (game.spawns()) {
             // The spawner launches the first moles too, one at a time

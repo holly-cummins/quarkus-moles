@@ -20,6 +20,7 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -119,6 +120,14 @@ public class MoleWindow {
     @ConfigProperty(name = "mole.replacement", defaultValue = "false")
     boolean replacement;
 
+    /**
+     * Show video instead of the usual contents: the mole connects to this websocket URL, where the controller sends it
+     * a frame at a time, {@code width} x {@code height} pixels of three bytes (blue, green, red) in each binary
+     * message. When the connection closes (the controller has gone), the mole closes.
+     */
+    @ConfigProperty(name = "mole.video-url")
+    Optional<String> videoUrl;
+
     @Inject
     EntranceConfig entranceConfig;
 
@@ -137,6 +146,7 @@ public class MoleWindow {
     private Font captionFont;
     private Image logo;
     private Entrance entrance;
+    private VideoFrame videoFrame;
 
     void started(@Observes StartupEvent event) {
         quarkusMillis = QuarkusStartup.millisSinceBoot();
@@ -198,7 +208,14 @@ public class MoleWindow {
                 }
             });
         }
+        if (videoUrl.isPresent()) {
+            videoFrame = new VideoFrame(width, height);
+        }
         frame.setVisible(true);
+        if (videoUrl.isPresent()) {
+            videoFrame.connect(URI.create(videoUrl.get()), () -> canvas.repaint(),
+                    () -> EventQueue.invokeLater(this::close));
+        }
         if (replacement) {
             entrance = new Entrance(entranceConfig, canvas, MOLE_BROWN);
             entrance.start();
@@ -265,6 +282,13 @@ public class MoleWindow {
     }
 
     private void draw(Graphics2D g, Rectangle area) {
+        if (videoFrame != null) {
+            // Nothing else, so the video is all there is to see; brown until the first frame arrives
+            g.setColor(MOLE_BROWN);
+            g.fillRect(area.x, area.y, area.width, area.height);
+            videoFrame.paint(g, area);
+            return;
+        }
         g.setColor(entrance != null ? entrance.background() : MOLE_BROWN);
         g.fillRect(area.x, area.y, area.width, area.height);
         if (entrance != null) {
