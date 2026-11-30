@@ -23,15 +23,21 @@ class CapacityTest {
 
     @Test
     void windowsDontGetTooSmall() {
-        // Plenty of memory, but 48 pixel wide tiles on a 1920x1080 screen is 40 x 40
-        assertEquals(1600, Capacity.manyMoles(1024 * GB, Capacity.NATIVE_MOLE_BYTES, 1920, 1080, 16 / 9.0));
+        // Plenty of memory, but 48 pixel wide tiles on a 1280x720 screen is 26 x 26
+        assertEquals(676, Capacity.manyMoles(1024 * GB, Capacity.NATIVE_MOLE_BYTES, 1280, 720, 16 / 9.0));
         assertEquals(16, Capacity.manyMoles(1024 * GB, Capacity.NATIVE_MOLE_BYTES, 192, 108, 16 / 9.0));
     }
 
     @Test
-    void lightMolesAreLimitedOnlyByMemoryAndTileSize() {
-        // A Mac's 20 MB FFM mole, on 52 GB: 40% of it is about 1065 moles, under the 1600 that fit
-        assertEquals(1064, Capacity.manyMoles(52 * GB, 20L << 20, 1920, 1080, 16 / 9.0));
+    void neverMoreThanTheCeiling() {
+        // A Mac's 10 MB FFM mole, on 52 GB: memory allows over 2000, and 1600 fit, but the ceiling is 800
+        assertEquals(Capacity.MAX_DEFAULT_COUNT, Capacity.manyMoles(52 * GB, 10L << 20, 1920, 1080, 16 / 9.0));
+    }
+
+    @Test
+    void lightMolesAreLimitedByMemory() {
+        // A 50 MB mole on 52 GB: 40% of it is about 426 moles, under the ceiling
+        assertEquals(425, Capacity.manyMoles(52 * GB, 50L << 20, 1920, 1080, 16 / 9.0));
         // Its 206 MB AWT mole: about 100
         assertEquals(103, Capacity.manyMoles(52 * GB, 206L << 20, 1920, 1080, 16 / 9.0));
     }

@@ -241,8 +241,9 @@ public class CompareToolkits {
         Thread.ofPlatform().daemon().start(() -> {
             try (BufferedReader output = controller.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
-                    if (line.startsWith("MOLECAM") || line.startsWith("Camera at") || line.contains("Exception")
-                            || line.contains("rror")) {
+                    // "Mole N exited with code X", "Mole N didn't say it was ready", "Could not launch mole N"
+                    if (line.startsWith("MOLECAM") || line.startsWith("Camera at") || line.startsWith("Mole ")
+                            || line.startsWith("Could not") || line.contains("Exception") || line.contains("rror")) {
                         System.out.println("  | " + line);
                     }
                     Matcher rate = FPS.matcher(line);

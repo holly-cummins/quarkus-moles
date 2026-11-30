@@ -193,8 +193,8 @@ public class LaunchCommand implements Runnable {
             spawner.start();
         } else {
             long start = System.nanoTime();
-            if (feed != null) {
-                // Moles open faster with nothing to paint; the video starts once they're all up
+            if (feed != null && launcher.toolkit().holdsVideoUntilAllUp()) {
+                // AWT moles open faster with nothing to paint; the video starts once they're all up
                 feed.hold();
             }
             System.out.printf("%s: starting %d %s moles, on a %dx%d grid of %dx%d tiles with %d empty%n", game,

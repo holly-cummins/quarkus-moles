@@ -19,6 +19,11 @@ public final class Capacity {
     /** Narrower than this, a window may not be allowed, and the picture is no better for it. */
     static final int MIN_TILE_WIDTH = 48;
     static final int MIN_COUNT = 4;
+    /**
+     * The most moles the default will ever pick, whatever the memory. 1024 FFM moles on a Mac lost 68 of them, with
+     * no error and plenty of memory left, while 529 ran cleanly; ask for more with {@code -n}.
+     */
+    static final int MAX_DEFAULT_COUNT = 800;
     /** How many moles to start when the machine's memory is unknown. */
     static final int UNKNOWN_MEMORY_COUNT = 100;
 
@@ -51,6 +56,6 @@ public final class Capacity {
                 : (int) Math.min(Integer.MAX_VALUE, (long) (memory * MEMORY_SHARE / moleBytes));
         int columns = Math.max(1, screenWidth / MIN_TILE_WIDTH);
         int rows = Math.max(1, (int) (screenHeight / (MIN_TILE_WIDTH / aspectRatio)));
-        return Math.max(MIN_COUNT, Math.min(byMemory, columns * rows));
+        return Math.max(MIN_COUNT, Math.min(MAX_DEFAULT_COUNT, Math.min(byMemory, columns * rows)));
     }
 }
