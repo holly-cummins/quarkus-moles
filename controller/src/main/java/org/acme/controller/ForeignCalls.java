@@ -6,14 +6,16 @@ import org.graalvm.nativeimage.hosted.Feature;
 import org.graalvm.nativeimage.hosted.RuntimeForeignAccess;
 
 /**
- * Tells the native build which foreign calls the controller makes, to find the mouse pointer ({@link Pointer}), so the
+ * Tells the native build which foreign calls the controller makes, to find the mouse pointer ({@link Pointer}) and the
+ * screen's size ({@link Screen}), so the
  * native executable has the code for them; the native build names this feature (see the pom).
  */
 public final class ForeignCalls implements Feature {
 
     @Override
     public void duringSetup(DuringSetupAccess access) {
-        Stream.concat(Pointer.CoreGraphicsPointer.DOWNCALLS.stream(), Pointer.X11Pointer.DOWNCALLS.stream()).distinct()
+        Stream.of(Pointer.CoreGraphicsPointer.DOWNCALLS, Pointer.X11Pointer.DOWNCALLS, Screen.DOWNCALLS)
+                .flatMap(java.util.List::stream).distinct()
                 .forEach(RuntimeForeignAccess::registerForDowncall);
     }
 }

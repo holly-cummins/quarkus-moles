@@ -46,8 +46,10 @@ Quarkus comes from the core `io.quarkus:quarkus-bom` 4.0.0, as `quarkus-desktop-
 Run from the repository root, because the controller finds the mole under `mole/target/`:
 
 ```
-java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --screen-width 1920 --screen-height 1080
+java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12
 ```
+
+The controller asks the OS how big the main screen is (CoreGraphics on macOS, X11 on Linux), so the grid fits a laptop, a monitor or a projector. Elsewhere, or with no display to ask, it assumes 1920x1080; `--screen-width` and `--screen-height` set it yourself.
 
 `--count` is roughly how many slots you want. The controller works out the rows and columns, and rounds the count up to fill the last row, so 7 becomes a 3x3 grid of 9. By default each tile has the screen's aspect ratio. Add `--square` for square tiles; molecam's are always square.
 

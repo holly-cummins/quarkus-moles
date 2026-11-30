@@ -58,11 +58,17 @@ public class LaunchCommand implements Runnable {
             + "smaller tiles (default: moles.fill, 100, or 70 for molecam)")
     Integer fill;
 
-    @Option(names = "--screen-width", defaultValue = "1920", description = "Screen width in pixels (default: ${DEFAULT-VALUE})")
-    int screenWidth;
+    @Option(names = "--screen-width", description = "Screen width, in the units windows are placed in: points on macOS "
+            + "(default: the main screen's, found from the OS, or 1920 if it can't be)")
+    Integer screenWidthOption;
 
-    @Option(names = "--screen-height", defaultValue = "1080", description = "Screen height in pixels (default: ${DEFAULT-VALUE})")
-    int screenHeight;
+    @Option(names = "--screen-height", description = "Screen height, in the units windows are placed in: points on "
+            + "macOS (default: the main screen's, found from the OS, or 1080 if it can't be)")
+    Integer screenHeightOption;
+
+    /** The screen's size: as given, or found from the OS. */
+    private int screenWidth;
+    private int screenHeight;
 
     @Option(names = "--mode", defaultValue = "AUTO",
             description = "How to run moles: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}, which picks native if it has been built)")
@@ -110,6 +116,15 @@ public class LaunchCommand implements Runnable {
 
     @Override
     public void run() {
+        int[] screen = screenWidthOption != null && screenHeightOption != null ? null : Screen.size();
+        screenWidth = screenWidthOption != null ? screenWidthOption : screen[0];
+        screenHeight = screenHeightOption != null ? screenHeightOption : screen[1];
+        if (screenWidth <= 0 || screenHeight <= 0) {
+            throw new ParameterException(spec.commandLine(), "The screen's width and height must be more than 0");
+        }
+        if (screen != null) {
+            System.out.printf("Screen: %dx%d%n", screenWidth, screenHeight);
+        }
         Game game = config.game();
         double aspectRatio = square || config.square() ? 1.0 : (double) screenWidth / screenHeight;
         boolean borderless = this.borderless || config.borderless();
