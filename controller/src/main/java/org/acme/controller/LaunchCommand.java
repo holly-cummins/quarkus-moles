@@ -159,7 +159,8 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        Motion motion = wobble ? new Wobble(grid) : pointer != null ? new Ripple(grid, pointer::where) : null;
+        Motion motion = wobble ? new Wobble(grid) : pointer != null ? new Ripple(grid, pointer::where,
+                new Ripple.Tuning(config.ripplePush(), config.rippleMaxReach(), config.rippleDamping())) : null;
         // In the games, with no camera, the windows move at the rate molecam's colours would go out
         VideoFeed feed = feeds ? new VideoFeed(grid, camera != null ? colourFps : launcher.toolkit().defaultColourFps(),
                 motion) : null;

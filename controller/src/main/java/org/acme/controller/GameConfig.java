@@ -56,6 +56,24 @@ public interface GameConfig {
     boolean ripple();
 
     /**
+     * How hard the pointer pushes the moles, in tiles per second squared, right under it: harder moves them further.
+     * At 300 a mole under the pointer moves about half a tile.
+     */
+    @WithDefault("300")
+    double ripplePush();
+
+    /** The furthest a mole runs from its tile, in tiles, so that one chased far enough can be caught. */
+    @WithDefault("0.8")
+    double rippleMaxReach();
+
+    /**
+     * Friction, per second, which settles the ripple: higher settles it sooner, with less bounce. The games settle
+     * quickly, so the moles stay easy to click; molecam keeps more bounce, as it looks like water.
+     */
+    @WithDefault("12")
+    double rippleDamping();
+
+    /**
      * What the moles draw with; only AWT moles play the games. If unset, the games use AWT and molecam uses FFM, the
      * lightest mole, where it has been built and runs (see {@link Toolkit#defaultFor}).
      */

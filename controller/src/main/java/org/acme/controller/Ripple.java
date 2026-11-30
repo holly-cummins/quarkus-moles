@@ -8,8 +8,8 @@ import java.util.function.Supplier;
  * <p>
  * Every slot of the grid, with a mole in it or not, is a weight on springs: one pulling it back to its tile, and one to
  * each of its four neighbours, so a push spreads out across the grid as a wave and dies away. The pointer pushes away
- * the slots near it. A slot can't go further than {@link #MAX_REACH} of a tile from home, so a mole that is chased far
- * enough stops running, and can be caught. Positions are in pixels; the strengths are per second squared.
+ * the slots near it. A slot can't go further than {@link Tuning#maxReach} of a tile from home, so a mole that is chased
+ * far enough stops running, and can be caught. Positions are in pixels; the strengths are per second squared.
  */
 final class Ripple implements Motion {
 
@@ -17,21 +17,29 @@ final class Ripple implements Motion {
     static final double HOME = 30;
     /** The springs to the neighbours, which carry the ripple: stronger is a faster, wider ripple. */
     static final double NEIGHBOURS = 80;
-    /** Friction, which settles the ripple. */
-    static final double DAMPING = 4;
-    /** How hard the pointer pushes, in tiles per second squared, right under it. */
-    static final double PUSH = 300;
     /** How far the pointer's push reaches, in tiles, from the middle of the window. */
     static final double REACH = 1.5;
-    /** The furthest a window goes from its tile, in tiles. */
-    static final double MAX_REACH = 0.8;
     /** Steps of the simulation for each frame, to keep it steady. */
     private static final int STEPS = 4;
     /** Slower or nearer than this, a slot is at rest. */
     private static final double REST = 0.3;
 
+    /**
+     * What each game can set (see {@link GameConfig}).
+     *
+     * @param push     how hard the pointer pushes, in tiles per second squared, right under it: harder moves the moles
+     *                 further
+     * @param maxReach the furthest a window goes from its tile, in tiles
+     * @param damping  friction, per second, which settles the ripple: higher settles it sooner, with less bounce
+     */
+    record Tuning(double push, double maxReach, double damping) {
+        /** A mole under the pointer moves about half a tile, and the ripple bounces for about a second. */
+        static final Tuning DEFAULT = new Tuning(300, 0.8, 4);
+    }
+
     private final Grid grid;
     private final Supplier<double[]> pointer;
+    private final Tuning tuning;
     private final double tile;
     private final double[] x;
     private final double[] y;
@@ -44,9 +52,10 @@ final class Ripple implements Motion {
     private final boolean[] pushed;
 
     /** @param pointer where the mouse pointer is, in screen pixels, or null if it can't be found */
-    Ripple(Grid grid, Supplier<double[]> pointer) {
+    Ripple(Grid grid, Supplier<double[]> pointer, Tuning tuning) {
         this.grid = grid;
         this.pointer = pointer;
+        this.tuning = tuning;
         this.tile = Math.min(grid.tileWidth(), grid.tileHeight());
         int slots = grid.columns() * grid.rows();
         x = new double[slots];
@@ -68,15 +77,16 @@ final class Ripple implements Motion {
     public synchronized void step(double seconds) {
         double[] at = pointer.get();
         double dt = seconds / STEPS;
+        double friction = 1 - Math.min(1, tuning.damping() * dt);
+        double limit = tuning.maxReach() * tile;
         for (int step = 0; step < STEPS; step++) {
             accelerate(at);
             for (int i = 0; i < x.length; i++) {
-                vx[i] = (vx[i] + ax[i] * dt) * (1 - DAMPING * dt);
-                vy[i] = (vy[i] + ay[i] * dt) * (1 - DAMPING * dt);
+                vx[i] = (vx[i] + ax[i] * dt) * friction;
+                vy[i] = (vy[i] + ay[i] * dt) * friction;
                 x[i] += vx[i] * dt;
                 y[i] += vy[i] * dt;
                 double distance = Math.hypot(x[i], y[i]);
-                double limit = MAX_REACH * tile;
                 if (distance > limit) {
                     x[i] *= limit / distance;
                     y[i] *= limit / distance;
@@ -117,7 +127,7 @@ final class Ripple implements Motion {
                 double awayY = centreY[i] + y[i] - at[1];
                 double distance = Math.hypot(awayX, awayY);
                 if (distance < reach) {
-                    double push = PUSH * tile * (1 - distance / reach);
+                    double push = tuning.push() * tile * (1 - distance / reach);
                     if (distance < 1) {
                         // Right on the middle: away from where it came from, or any way at all
                         awayX = x[i] == 0 && y[i] == 0 ? 1 : x[i];

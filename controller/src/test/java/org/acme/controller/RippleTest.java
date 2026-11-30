@@ -12,7 +12,7 @@ class RippleTest {
     /** 7 x 7 tiles of 100 x 100, touching, from the top left of the screen: the middle one, 24, is at 300-400. */
     private final Grid grid = new Grid(7, 7, 100, 100, 0, 0, 0);
     private final AtomicReference<double[]> pointer = new AtomicReference<>();
-    private final Ripple ripple = new Ripple(grid, pointer::get);
+    private final Ripple ripple = new Ripple(grid, pointer::get, Ripple.Tuning.DEFAULT);
 
     private void run(double seconds) {
         for (double t = 0; t < seconds; t += 1 / 30.0) {
@@ -51,7 +51,7 @@ class RippleTest {
         run(3);
         for (int id = 0; id < 49; id++) {
             int[] offset = ripple.offset(id);
-            assertTrue(Math.hypot(offset[0], offset[1]) <= Ripple.MAX_REACH * 100 + 1, id + ": " + offset[0]);
+            assertTrue(Math.hypot(offset[0], offset[1]) <= Ripple.Tuning.DEFAULT.maxReach() * 100 + 1, id + ": " + offset[0]);
         }
     }
 
