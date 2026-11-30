@@ -24,7 +24,13 @@ class CapacityTest {
     @Test
     void windowsDontGetTooSmall() {
         // Plenty of memory, but 48 pixel wide tiles on a 1920x1080 screen is 40 x 40
-        assertEquals(1600, Capacity.manyMoles(1024 * GB, true, 1920, 1080, 16 / 9.0));
+        assertEquals(Capacity.MAX_DEFAULT_COUNT, Capacity.manyMoles(1024 * GB, true, 1920, 1080, 16 / 9.0));
+        assertEquals(16, Capacity.manyMoles(1024 * GB, true, 192, 108, 16 / 9.0));
+    }
+
+    @Test
+    void theDefaultIsCapped() {
+        assertEquals(Capacity.MAX_DEFAULT_COUNT, Capacity.manyMoles(64 * GB, true, 3840, 2160, 16 / 9.0));
     }
 
     @Test

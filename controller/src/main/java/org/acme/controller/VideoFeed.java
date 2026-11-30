@@ -23,6 +23,10 @@ import io.vertx.core.http.ServerWebSocketHandshake;
 public class VideoFeed {
 
     static final String PATH = "/video/";
+    /** In colour mode, colours go out at most ten times a second. */
+    static final long MIN_COLOUR_INTERVAL_NANOS = 100_000_000L;
+    /** In colour mode, a change of this many levels or fewer in every channel is not repainted. */
+    static final int COLOUR_TOLERANCE = 6;
 
     private final int left;
     private final int top;
@@ -33,6 +37,8 @@ public class VideoFeed {
     private final boolean colours;
     private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
     private volatile byte[] latest;
+    private long lastBroadcast;
+    private volatile boolean held;
     private HttpServer server;
 
     /**
@@ -83,6 +89,27 @@ public class VideoFeed {
         return server.actualPort();
     }
 
+    /**
+     * Holds the video back: moles may connect, but get no frames until {@link #release()}. Painting video into windows
+     * that are still opening slows them down.
+     */
+    public void hold() {
+        held = true;
+    }
+
+    /** Lets the video flow, starting with the latest frame for every mole that has connected. */
+    public void release() {
+        held = false;
+        byte[] frame = latest;
+        if (frame != null) {
+            try {
+                moles.forEach((socket, tile) -> send(socket, tile, frame));
+            } catch (RejectedExecutionException e) {
+                // The server is shutting down
+            }
+        }
+    }
+
     /** Accepts a mole that asks for a tile that exists, and turns the rest away. */
     private void handshake(ServerWebSocketHandshake handshake) {
         Tile tile = null;
@@ -105,7 +132,7 @@ public class VideoFeed {
             socket.exceptionHandler(e -> forget(socket));
             // A late mole needn't wait for the next frame from the camera
             byte[] frame = latest;
-            if (frame != null) {
+            if (frame != null && !held) {
                 send(socket, moleTile, frame);
             }
         });
@@ -114,6 +141,17 @@ public class VideoFeed {
     /** A new frame has arrived from the camera. */
     public void frame(byte[] frame) {
         latest = frame;
+        if (held) {
+            return;
+        }
+        if (colours) {
+            // Hundreds of windows repainting at the camera's frame rate is a lot for the window system and the GPU
+            long now = System.nanoTime();
+            if (lastBroadcast != 0 && now - lastBroadcast < MIN_COLOUR_INTERVAL_NANOS) {
+                return;
+            }
+            lastBroadcast = now;
+        }
         try {
             moles.forEach((socket, tile) -> send(socket, tile, frame));
         } catch (RejectedExecutionException e) {
@@ -132,14 +170,25 @@ public class VideoFeed {
         }
         if (colours) {
             byte[] colour = crop(frame, frameWidth, tile.id() % columns, tile.id() / columns, 1, 1);
-            // A mole whose colour hasn't changed has nothing new to paint
-            if (!Arrays.equals(colour, lastSent.put(socket, colour))) {
+            // A mole whose colour has barely changed (camera noise) has nothing worth repainting
+            byte[] previous = lastSent.get(socket);
+            if (previous == null || differs(previous, colour)) {
+                lastSent.put(socket, colour);
                 socket.writeBinaryMessage(Buffer.buffer(colour));
             }
         } else {
             socket.writeBinaryMessage(Buffer.buffer(
                     crop(frame, frameWidth, tile.x() - left, tile.y() - top, tile.width(), tile.height())));
         }
+    }
+
+    private static boolean differs(byte[] a, byte[] b) {
+        for (int i = 0; i < a.length; i++) {
+            if (Math.abs((a[i] & 0xFF) - (b[i] & 0xFF)) > COLOUR_TOLERANCE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Stops listening and disconnects the moles, which close when they see their video end. */

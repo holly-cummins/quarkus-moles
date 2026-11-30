@@ -164,7 +164,15 @@ public class LaunchCommand implements Runnable {
             spawner.start();
         } else {
             long start = System.nanoTime();
+            if (feed != null) {
+                // Moles open faster with nothing to paint; the video starts once they're all up
+                feed.hold();
+            }
             int launched = fleet.start();
+            if (feed != null) {
+                fleet.allReady().orTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .whenComplete((v, e) -> feed.release());
+            }
             startedNanos = System.nanoTime();
             System.out.printf("%s: spawned %d %s moles in %.1f ms, on a %dx%d grid of %dx%d tiles with %d empty%n",
                     game, launched, launcher.mode(), (startedNanos - start) / 1e6, grid.columns(), grid.rows(),

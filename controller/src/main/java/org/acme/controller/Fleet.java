@@ -33,6 +33,7 @@ public class Fleet {
     private int moles;
     private int whacked;
     private boolean stopped;
+    private CompletableFuture<Void> allReady = CompletableFuture.completedFuture(null);
 
     public Fleet(Board board, MoleLauncher launcher, Game game) {
         this.board = board;
@@ -44,8 +45,16 @@ public class Fleet {
     public synchronized int start() {
         List<Tile> initial = board.initial();
         Tile target = initial.get(ThreadLocalRandom.current().nextInt(initial.size()));
-        initial.forEach(tile -> launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false));
+        List<CompletableFuture<Void>> ready = new java.util.ArrayList<>();
+        initial.forEach(tile -> ready
+                .add(launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false)));
+        allReady = CompletableFuture.allOf(ready.toArray(CompletableFuture[]::new)).handle((v, e) -> null);
         return moles;
+    }
+
+    /** Completes once every mole that {@link #start()} launched has painted its window, or failed or exited. */
+    public synchronized CompletableFuture<Void> allReady() {
+        return allReady;
     }
 
     /**

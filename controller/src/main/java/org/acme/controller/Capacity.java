@@ -15,6 +15,11 @@ public final class Capacity {
     /** Narrower than this, a window may not be allowed, and the picture is no better for it. */
     static final int MIN_TILE_WIDTH = 48;
     static final int MIN_COUNT = 4;
+    /**
+     * The most moles the default will ever pick, whatever the memory. 506 native moles repainting at once is enough to
+     * crash an Apple GPU driver; ask for more with {@code -n}.
+     */
+    static final int MAX_DEFAULT_COUNT = 100;
 
     private Capacity() {
     }
@@ -40,6 +45,6 @@ public final class Capacity {
                 : (int) (memory * MEMORY_SHARE / (nativeMoles ? NATIVE_MOLE_BYTES : JVM_MOLE_BYTES));
         int columns = Math.max(1, screenWidth / MIN_TILE_WIDTH);
         int rows = Math.max(1, (int) (screenHeight / (MIN_TILE_WIDTH / aspectRatio)));
-        return Math.max(MIN_COUNT, Math.min(byMemory, columns * rows));
+        return Math.max(MIN_COUNT, Math.min(MAX_DEFAULT_COUNT, Math.min(byMemory, columns * rows)));
     }
 }
