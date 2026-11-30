@@ -38,7 +38,7 @@ public interface EntranceConfig {
         String colour();
 
         /** How many rings; 0 turns the ripples off. */
-        @WithDefault("3")
+        @WithDefault("1")
         int count();
 
         /** How long each ring takes to spread to the corners of the window and fade out. */

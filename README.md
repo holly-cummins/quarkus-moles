@@ -161,7 +161,7 @@ The entrance is configurable. Moles inherit the controller's environment, so set
 | `MOLE_ENTRANCE_FLASH_COLOUR` | `#FFE066` | Colour the background flashes to, before fading back to black |
 | `MOLE_ENTRANCE_FLASH_MILLIS` | `600` | How long the fade takes; `0` turns the flash off |
 | `MOLE_ENTRANCE_RIPPLES_COLOUR` | `#4695EB` | Colour of the rings |
-| `MOLE_ENTRANCE_RIPPLES_COUNT` | `3` | How many rings; `0` turns them off |
+| `MOLE_ENTRANCE_RIPPLES_COUNT` | `1` | How many rings; `0` turns them off |
 | `MOLE_ENTRANCE_RIPPLES_MILLIS` | `540` | How long each ring takes to spread out and fade |
 | `MOLE_ENTRANCE_RIPPLES_INTERVAL_MILLIS` | `180` | Delay between one ring and the next |
 | `MOLE_ENTRANCE_RIPPLES_WIDTH_PERCENT` | `7` | Starting thickness of a ring, as a percentage of the window's shorter side |
