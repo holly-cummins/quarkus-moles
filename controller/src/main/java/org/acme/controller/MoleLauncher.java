@@ -102,11 +102,11 @@ public class MoleLauncher {
     }
 
     /**
-     * For measuring what a mole costs: borderless moles that show nothing but their own colour, for any toolkit, and
+     * For measuring what a mole costs: borderless moles showing molecam's colours from the video server on this port,
      * whose output is thrown away.
      */
-    static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode) {
-        return new MoleLauncher(toolkit, mode, true, -1, false, List.of(), true);
+    static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode, int videoPort) {
+        return new MoleLauncher(toolkit, mode, true, videoPort, true, List.of(), true);
     }
 
     public Mode mode() {

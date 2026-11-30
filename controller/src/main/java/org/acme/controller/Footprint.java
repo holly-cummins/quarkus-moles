@@ -18,6 +18,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.vertx.core.Vertx;
+
 /**
  * How much memory a mole really costs this machine, for each toolkit and way of running it, measured and written to
  * {@code <module>/target/mole-footprint-<mode>.properties}, where {@link Capacity} reads it to decide how many moles the
@@ -27,8 +29,9 @@ import java.util.regex.Pattern;
  * mole; on macOS much of a window's cost is in the window server and the GPU, which the mole's own figures leave out
  * (an AWT mole costs a Mac ten times what an FFM one does, nearly all of it GPU memory). So this measures what the
  * controller cares about: how much less memory the system has available once a few more moles are up. It starts
- * {@value #MOLES} moles, waits for them all to paint, and compares the system's available memory with what it was
- * before, over {@value #ROUNDS} rounds, keeping the median. Other programs using memory at the same time can skew it.
+ * {@value #MOLES} moles, waits for them all to paint, plays them molecam's colours for a few seconds, as a camera
+ * would, and compares the system's available memory with what it was before, over {@value #ROUNDS} rounds, keeping the
+ * median. Other programs using memory at the same time can skew it.
  */
 final class Footprint {
 
@@ -37,6 +40,10 @@ final class Footprint {
     private static final int ATTEMPTS = 3;
     private static final long READY_TIMEOUT_SECONDS = 30;
     private static final long SETTLE_MILLIS = 2000;
+    /** How long the moles paint before their memory is measured. */
+    private static final long PAINTING_MILLIS = 3000;
+    /** The colours change at most ten times a second, as {@link VideoFeed} sends them. */
+    private static final long FRAME_MILLIS = 100;
 
     private Footprint() {
     }
@@ -96,14 +103,39 @@ final class Footprint {
     }
 
     /**
+     * Measures a mole of this toolkit and mode, says how that went, and returns the result, or empty if it couldn't be
+     * measured.
+     */
+    static OptionalLong measureAndReport(Vertx vertx, Toolkit toolkit, MoleLauncher.Mode mode)
+            throws InterruptedException {
+        String what = mode + " " + toolkit;
+        System.out.printf("[mole-footprint] Measuring %s moles: %d rounds of %d, about %d s...%n", what, ROUNDS, MOLES,
+                ROUNDS * (SETTLE_MILLIS + PAINTING_MILLIS + 2000) / 1000);
+        try {
+            OptionalLong bytes = measure(vertx, toolkit, mode);
+            if (bytes.isPresent()) {
+                System.out.printf("[mole-footprint] A %s mole costs this machine about %.0f MB; written to %s%n", what,
+                        bytes.getAsLong() / 1048576.0, file(toolkit, mode));
+            } else {
+                System.out.println("[mole-footprint] Other memory use drowned out the " + what
+                        + " measurement; try again with less running.");
+            }
+            return bytes;
+        } catch (IOException e) {
+            System.out.println("[mole-footprint] Couldn't measure " + what + " moles: " + e.getMessage());
+            return OptionalLong.empty();
+        }
+    }
+
+    /**
      * Measures a mole of this toolkit and mode, writes the result, and returns it, or empty if other memory use drowned
      * it out.
      */
-    static OptionalLong measure(Toolkit toolkit, MoleLauncher.Mode mode) throws IOException, InterruptedException {
-        MoleLauncher launcher = MoleLauncher.forMeasuring(toolkit, mode);
+    static OptionalLong measure(Vertx vertx, Toolkit toolkit, MoleLauncher.Mode mode)
+            throws IOException, InterruptedException {
         long[] perMole = new long[ROUNDS];
         for (int round = 0; round < ROUNDS; round++) {
-            perMole[round] = measureRound(launcher);
+            perMole[round] = measureRound(vertx, toolkit, mode);
         }
         Arrays.sort(perMole);
         long median = perMole[ROUNDS / 2];
@@ -127,10 +159,11 @@ final class Footprint {
      * One round, tried again if it fails: now and then a mole never says it has painted (the cause isn't known yet), and
      * one stuck mole shouldn't lose the whole measurement.
      */
-    private static long measureRound(MoleLauncher launcher) throws IOException, InterruptedException {
+    private static long measureRound(Vertx vertx, Toolkit toolkit, MoleLauncher.Mode mode)
+            throws IOException, InterruptedException {
         for (int attempt = 1;; attempt++) {
             try {
-                return measureOnce(launcher);
+                return measureOnce(vertx, toolkit, mode);
             } catch (IOException e) {
                 if (attempt == ATTEMPTS) {
                     throw e;
@@ -140,25 +173,47 @@ final class Footprint {
         }
     }
 
-    /** Starts the moles, and returns how much less memory is available per mole once they are all up. */
-    private static long measureOnce(MoleLauncher launcher) throws IOException, InterruptedException {
+    /**
+     * Starts the moles, shows them molecam's colours as they would get from a camera, and returns how much less memory
+     * is available per mole while they paint. Painting matters: on a Mac an AWT mole costs nearly twice as much once
+     * it repaints as when it sits idle.
+     */
+    private static long measureOnce(Vertx vertx, Toolkit toolkit, MoleLauncher.Mode mode)
+            throws IOException, InterruptedException {
         long before = availableMemory();
-        List<MoleLauncher.Launched> moles = new ArrayList<>();
+        // Small borderless windows in a row along the top, like molecam's
+        Grid grid = new Grid(MOLES, 1, 80, 45, 0, 0, 10);
+        VideoFeed feed = VideoFeed.colours(grid);
+        int port;
         try {
-            for (int i = 0; i < MOLES; i++) {
-                // Small borderless windows in a row along the top, like molecam's
-                moles.add(launcher.launch(new Tile(i, i * 90, 0, 80, 45), false, false));
+            port = feed.listen(vertx, 0);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IOException("couldn't serve the moles their colours: " + e.getCause().getMessage(), e);
+        }
+        List<MoleLauncher.Launched> moles = new ArrayList<>();
+        Thread colours = null;
+        try {
+            MoleLauncher launcher = MoleLauncher.forMeasuring(toolkit, mode, port);
+            feed.hold();
+            for (Tile tile : grid.tiles()) {
+                moles.add(launcher.launch(tile, false, false));
             }
             CompletableFuture.allOf(moles.stream().map(MoleLauncher.Launched::ready)
                     .toArray(CompletableFuture[]::new)).get(READY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
             if (moles.stream().anyMatch(mole -> !mole.process().isAlive())) {
                 throw new IOException("a mole exited before painting its window");
             }
-            Thread.sleep(SETTLE_MILLIS);
+            feed.release();
+            colours = Thread.ofPlatform().daemon().name("mole-footprint-colours").start(() -> playColours(feed));
+            Thread.sleep(PAINTING_MILLIS);
             return (before - availableMemory()) / MOLES;
         } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
             throw new IOException("the moles didn't all paint within " + READY_TIMEOUT_SECONDS + " s", e);
         } finally {
+            if (colours != null) {
+                colours.interrupt();
+            }
+            feed.stop();
             moles.forEach(mole -> mole.process().destroy());
             for (MoleLauncher.Launched mole : moles) {
                 if (!mole.process().waitFor(5, TimeUnit.SECONDS)) {
@@ -168,6 +223,37 @@ final class Footprint {
             // Let the system take the memory back before the next round
             Thread.sleep(SETTLE_MILLIS);
         }
+    }
+
+    /**
+     * Sends the moles a new frame at the camera's rate until interrupted: each mole a colour going round the colour
+     * wheel, a little behind its neighbour, so every one changes by more than the feed's noise filter lets through.
+     */
+    private static void playColours(VideoFeed feed) {
+        for (int frame = 0; !Thread.currentThread().isInterrupted(); frame++) {
+            feed.frame(colourFrame(frame));
+            try {
+                Thread.sleep(FRAME_MILLIS);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    /** One frame of {@link #playColours}: a pixel per mole, blue, green, red. */
+    static byte[] colourFrame(int frame) {
+        byte[] pixels = new byte[MOLES * 3];
+        for (int mole = 0; mole < MOLES; mole++) {
+            // Six steps of 60 degrees round the wheel, each a clearly different colour
+            int sector = (frame + mole) % 6;
+            int red = sector == 0 || sector == 1 || sector == 5 ? 255 : 0;
+            int green = sector >= 1 && sector <= 3 ? 255 : 0;
+            int blue = sector >= 3 && sector <= 5 ? 255 : 0;
+            pixels[mole * 3] = (byte) blue;
+            pixels[mole * 3 + 1] = (byte) green;
+            pixels[mole * 3 + 2] = (byte) red;
+        }
+        return pixels;
     }
 
     enum Os {

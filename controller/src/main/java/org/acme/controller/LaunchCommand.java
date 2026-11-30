@@ -200,16 +200,29 @@ public class LaunchCommand implements Runnable {
         }
     }
 
-    /** As many moles as the machine can take, saying what that's based on. */
+    /**
+     * As many moles as the machine can take, saying what that's based on: what a mole of this toolkit and mode costs
+     * this machine, measured now if it hasn't been since it was built.
+     */
     private int manyMoles(MoleLauncher launcher, double aspectRatio) {
-        OptionalLong measured = Footprint.measured(launcher.toolkit(), launcher.mode());
-        long moleBytes = measured.orElseGet(() -> Capacity.estimatedMoleBytes(launcher.mode()));
+        Toolkit toolkit = launcher.toolkit();
+        MoleLauncher.Mode mode = launcher.mode();
+        OptionalLong measured = Footprint.measured(toolkit, mode);
+        if (measured.isEmpty() && !dryRun && Footprint.built(toolkit, mode) && Footprint.whyNot() == null) {
+            System.out.printf("There's no measurement of what a %s mole costs this machine since it was built, so "
+                    + "measuring it now (the measure command does this ahead of time).%n", launcher.label());
+            try {
+                measured = Footprint.measureAndReport(vertx, toolkit, mode);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        long moleBytes = measured.orElseGet(() -> Capacity.estimatedMoleBytes(mode));
         int moles = Capacity.manyMoles(Capacity.physicalMemory(), moleBytes, screenWidth, screenHeight, aspectRatio);
-        System.out.printf("Choosing %d moles: about %d MB each for %s moles (%s), at most %d, and tiles at least %d "
-                + "pixels wide. Use -n to choose.%n", moles, moleBytes >> 20, launcher.label(),
-                measured.isPresent() ? "measured, in " + Footprint.file(launcher.toolkit(), launcher.mode())
-                        : "an estimate; measure it with the measure command",
-                Capacity.MAX_DEFAULT_COUNT, Capacity.MIN_TILE_WIDTH);
+        System.out.printf("Choosing %d moles: about %d MB each for %s moles (%s), and tiles at least %d pixels wide. "
+                + "Use -n to choose.%n", moles, moleBytes >> 20, launcher.label(),
+                measured.isPresent() ? "measured, in " + Footprint.file(toolkit, mode) : "an estimate",
+                Capacity.MIN_TILE_WIDTH);
         return moles;
     }
 
