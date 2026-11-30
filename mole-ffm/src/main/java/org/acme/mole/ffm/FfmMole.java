@@ -47,6 +47,13 @@ public class FfmMole implements QuarkusApplication {
     @ConfigProperty(name = "mole.shadow")
     Optional<Boolean> shadow;
 
+    /**
+     * Whether the window has a thin dark line just inside its edge: a cheaper way than a shadow to make tiles that
+     * touch look like separate windows. {@code MOLE_OUTLINE=true} on the controller gives every FFM mole one.
+     */
+    @ConfigProperty(name = "mole.outline", defaultValue = "false")
+    boolean outline;
+
     /** The controller's websocket for this mole; without it, the mole stays brown until it is stopped. */
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
@@ -54,8 +61,8 @@ public class FfmMole implements QuarkusApplication {
     @Override
     public int run(String... args) {
         NativeWindow window = NativeWindow.forThisOs();
-        window.open(x, y, width, height, borderless, shadow.orElse(!borderless), "PID " + ProcessHandle.current().pid(),
-                ColourFeed.MOLE_BROWN);
+        window.open(x, y, width, height, new NativeWindow.Style(borderless, shadow.orElse(!borderless), outline),
+                "PID " + ProcessHandle.current().pid(), ColourFeed.MOLE_BROWN);
         ColourFeed.ready();
         videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), window::setColour, window::close));
         window.run();

@@ -35,9 +35,14 @@ import java.util.stream.Collectors;
  * (default native), {@code --toolkits awt,swt,ffm}, {@code --seconds S} of video to measure (default 20),
  * {@code --rounds R} (default 1), {@code --screen-width W --screen-height H} (default 1920x1080).
  * <p>
- * A toolkit can carry variants after a {@code +}: {@code ffm+shadow} gives FFM moles window shadows (macOS), which
- * borderless FFM moles otherwise don't have and AWT moles always do, so {@code --toolkits ffm,ffm+shadow} shows what
- * shadows cost.
+ * A toolkit can carry variants after {@code +} signs, to compare ways of making tiles look like separate windows:
+ * <ul>
+ * <li>{@code +shadow}: FFM moles get window shadows (macOS), which borderless FFM moles otherwise don't have and AWT
+ * moles always do.
+ * <li>{@code +outline}: FFM moles get a thin dark line just inside their edge.
+ * <li>{@code +gapN}: N pixels between tiles, for any toolkit, such as {@code ffm+gap1}.
+ * </ul>
+ * For example {@code --toolkits ffm,ffm+shadow,ffm+gap1,ffm+shadow+gap1,ffm+outline}.
  * <p>
  * Each run starts the controller with the molecam profile and ffmpeg's test picture instead of the webcam, waits until
  * every mole is up, then samples once a second while the video plays: the system's available memory, the window
@@ -72,8 +77,12 @@ public class CompareToolkits {
                 throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swt or ffm");
             }
             for (String variant : List.of(parts).subList(1, parts.length)) {
-                if (!variant.equals("shadow")) {
-                    throw new IllegalArgumentException("Unknown variant +" + variant + "; the only one is +shadow");
+                if (!variant.equals("shadow") && !variant.equals("outline") && !variant.matches("gap\\d+")) {
+                    throw new IllegalArgumentException("Unknown variant +" + variant
+                            + "; use +shadow, +outline or +gapN, such as +gap1");
+                }
+                if (!parts[0].equals("ffm") && !variant.startsWith("gap")) {
+                    throw new IllegalArgumentException("+" + variant + " is only for FFM moles");
                 }
             }
         }
@@ -193,20 +202,27 @@ public class CompareToolkits {
             String screenHeight, long total) throws Exception {
         Thread.sleep(SETTLE_MILLIS);
         Sample before = sample(List.of());
-        String[] variants = toolkit.split("\\+");
-        List<String> command = List.of(javaExecutable(), "-Dquarkus.profile=molecam", "-jar", CONTROLLER.toString(),
-                "launch", "--mode", mode, "--toolkit", variants[0], "-n", Integer.toString(count), "--screen-width",
-                screenWidth, "--screen-height", screenHeight);
+        List<String> variants = List.of(toolkit.split("\\+"));
+        List<String> command = new ArrayList<>(List.of(javaExecutable(), "-Dquarkus.profile=molecam", "-jar",
+                CONTROLLER.toString(), "launch", "--mode", mode, "--toolkit", variants.getFirst(), "-n",
+                Integer.toString(count), "--screen-width", screenWidth, "--screen-height", screenHeight));
+        variants.stream().filter(v -> v.startsWith("gap")).forEach(v -> {
+            command.add("--gap");
+            command.add(v.substring("gap".length()));
+        });
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
         // ffmpeg's moving test picture stands in for the webcam, at the camera's frame rate
         builder.environment().put("MOLES_CAMERA_FORMAT", "lavfi");
         builder.environment().put("MOLES_CAMERA_DEVICE", "testsrc2=size=640x480:rate=15");
         builder.environment().put("MOLES_CAMERA_INPUT_OPTIONS", "-re");
         // The moles inherit the controller's environment, and read MOLE_* variables as their mole.* settings
-        if (List.of(variants).contains("shadow")) {
-            builder.environment().put("MOLE_SHADOW", "true");
-        } else {
-            builder.environment().remove("MOLE_SHADOW");
+        for (String setting : List.of("shadow", "outline")) {
+            String variable = "MOLE_" + setting.toUpperCase(Locale.ROOT);
+            if (variants.contains(setting)) {
+                builder.environment().put(variable, "true");
+            } else {
+                builder.environment().remove(variable);
+            }
         }
         Process controller = builder.start();
         CompletableFuture<double[]> up = new CompletableFuture<>();

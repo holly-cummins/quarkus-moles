@@ -40,6 +40,9 @@ final class X11Window implements NativeWindow {
             LONG_OF_POINTER_INT, CREATE_WINDOW, INTERN_ATOM, CHANGE_PROPERTY, INT_OF_POINTER_LONG,
             INT_OF_POINTER_LONG_LONG, INT_OF_POINTER_LONG_POINTER, INT_OF_POINTER_POINTER);
 
+    private static final int OUTLINE_WIDTH = 1;
+    /** A dark brown that reads as an edge against most colours. */
+    private static final int OUTLINE_COLOUR = 0x2B1A0B;
     private static final long XA_ATOM = 4;
     private static final int PROP_MODE_REPLACE = 0;
     private static final long STRUCTURE_NOTIFY_MASK = 1L << 17;
@@ -71,9 +74,10 @@ final class X11Window implements NativeWindow {
     }
 
     @Override
-    public void open(int x, int y, int width, int height, boolean borderless, boolean shadow, String title,
-            int colour) {
-        // Shadows are up to the compositor, if there is one; X11 has no way to ask for one
+    public void open(int x, int y, int width, int height, Style style, String title, int colour) {
+        // Shadows are up to the compositor, if there is one; X11 has no way to ask for one. An outline is the
+        // window's own border, which X draws outside the window, so the window shrinks to make room for it.
+        int outline = style.outline() ? OUTLINE_WIDTH : 0;
         try {
             // Colours change on the websocket's thread while this one waits
             int threads = (int) xlib("XInitThreads", INT).invokeExact();
@@ -86,8 +90,8 @@ final class X11Window implements NativeWindow {
             }
             int screen = (int) xlib("XDefaultScreen", INT_OF_POINTER).invokeExact(display);
             long root = (long) xlib("XRootWindow", LONG_OF_POINTER_INT).invokeExact(display, screen);
-            window = (long) xlib("XCreateSimpleWindow", CREATE_WINDOW).invokeExact(display, root, x, y, width,
-                    height, 0, 0L, pixel(colour));
+            window = (long) xlib("XCreateSimpleWindow", CREATE_WINDOW).invokeExact(display, root, x, y,
+                    width - 2 * outline, height - 2 * outline, outline, pixel(OUTLINE_COLOUR), pixel(colour));
 
             // Keep the position and size asked for. XSizeHints: long flags, then int x, y, width, height, and more.
             MemorySegment hints = arena.allocate(80);
@@ -98,7 +102,7 @@ final class X11Window implements NativeWindow {
             hints.set(JAVA_INT, 20, height);
             int ignored = (int) xlib("XSetWMNormalHints", INT_OF_POINTER_LONG_POINTER).invokeExact(display,
                     window, hints);
-            if (borderless) {
+            if (style.borderless()) {
                 // No title bar or frame: Motif window manager hints, which most window managers follow. The flags say
                 // only the decorations are given, and they are none.
                 long motifHints = atom("_MOTIF_WM_HINTS");
