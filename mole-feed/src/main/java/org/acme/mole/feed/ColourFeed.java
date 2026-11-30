@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 /**
- * Molecam's colour mode, for moles that show nothing but a colour: the controller sends each mole one pixel per
+ * Molecam's feed, for moles that show nothing but a colour: the controller sends each mole one pixel per
  * message over a websocket, three bytes (blue, green, red). A message may arrive in several fragments.
  */
 public final class ColourFeed {

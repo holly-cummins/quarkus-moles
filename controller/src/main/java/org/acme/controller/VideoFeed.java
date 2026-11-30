@@ -1,10 +1,11 @@
 package org.acme.controller;
 
-import java.util.Arrays;
 import java.util.Map;
-import java.util.concurrent.RejectedExecutionException;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.stream.Collectors;
 
 import io.vertx.core.Vertx;
 import io.vertx.core.buffer.Buffer;
@@ -13,65 +14,33 @@ import io.vertx.core.http.ServerWebSocket;
 import io.vertx.core.http.ServerWebSocketHandshake;
 
 /**
- * A websocket server that hands each mole the part of the video behind its tile. The moles tile the camera's picture:
- * the mole at the top left of the grid shows the top left of the frame, and so on.
+ * A websocket server that hands each mole its pixel of the video. Each camera frame is one pixel per mole, row by row,
+ * three bytes (blue, green, red), so the mole at the top left of the grid shows the top left of the picture, and so on.
  * <p>
- * A mole connects to {@code /video/<tile id>} and receives one binary message per frame, holding just its tile's
- * pixels. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
+ * A mole connects to {@code /video/<tile id>} and receives one binary message, its three bytes, whenever its colour
+ * changes. A mole whose connection is backed up (a JVM mole still starting, say) skips frames rather than holding up the
  * other moles or the camera.
  */
 public class VideoFeed {
 
     static final String PATH = "/video/";
-    /** In colour mode, by default, colours go out at most ten times a second. */
+    /** By default, colours go out at most ten times a second. */
     static final int DEFAULT_COLOUR_FPS = 10;
-    /** In colour mode, a change of this many levels or fewer in every channel is not repainted. */
+    /** A change of this many levels or fewer in every channel is not repainted. */
     static final int COLOUR_TOLERANCE = 6;
 
-    private final long minColourIntervalNanos;
-    private final int left;
-    private final int top;
-    private final int frameWidth;
-    private final Map<Integer, Tile> tiles = new ConcurrentHashMap<>();
-    private final Map<ServerWebSocket, Tile> moles = new ConcurrentHashMap<>();
-    private final int columns;
-    private final boolean colours;
+    private final long minIntervalNanos;
+    private final Set<Integer> tiles;
+    private final Map<ServerWebSocket, Integer> moles = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
     private volatile byte[] latest;
     private long lastBroadcast;
     private volatile boolean held;
     private HttpServer server;
 
-    /**
-     * @param grid       the layout of the moles
-     * @param frameWidth the width of the frames the camera produces, which is the width of the grid
-     */
-    public VideoFeed(Grid grid, int frameWidth) {
-        this.left = grid.left();
-        this.top = grid.top();
-        this.frameWidth = frameWidth;
-        this.columns = grid.columns();
-        this.colours = false;
-        this.minColourIntervalNanos = 0;
-        grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
-    }
-
-    private VideoFeed(Grid grid, double maxFps) {
-        this.left = grid.left();
-        this.top = grid.top();
-        this.frameWidth = grid.columns();
-        this.columns = grid.columns();
-        this.colours = true;
-        this.minColourIntervalNanos = (long) (1e9 / maxFps);
-        grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
-    }
-
-    /**
-     * A feed of colours rather than pictures: the frames are one pixel for each mole, row by row, and each mole gets
-     * its own pixel, three bytes. Colours go out at most {@value #DEFAULT_COLOUR_FPS} times a second.
-     */
-    public static VideoFeed colours(Grid grid) {
-        return colours(grid, DEFAULT_COLOUR_FPS);
+    /** Colours go out at most {@value #DEFAULT_COLOUR_FPS} times a second. */
+    public VideoFeed(Grid grid) {
+        this(grid, DEFAULT_COLOUR_FPS);
     }
 
     /**
@@ -79,14 +48,15 @@ public class VideoFeed {
      *               whose colour has changed, which for hundreds of AWT moles is a lot of work for the window system
      *               and the GPU.
      */
-    public static VideoFeed colours(Grid grid, double maxFps) {
+    public VideoFeed(Grid grid, double maxFps) {
         if (maxFps <= 0) {
             throw new IllegalArgumentException("The colour frame rate must be more than 0, not " + maxFps);
         }
-        return new VideoFeed(grid, maxFps);
+        this.minIntervalNanos = (long) (1e9 / maxFps);
+        this.tiles = grid.tiles().stream().map(Tile::id).collect(Collectors.toUnmodifiableSet());
     }
 
-    /** The width and height of the video that covers the grid: the tiles and the gaps between them. */
+    /** The width and height of the area the grid covers: the tiles and the gaps between them. */
     public static int[] videoSize(Grid grid) {
         return new int[] { grid.columns() * grid.tileWidth() + (grid.columns() - 1) * grid.gap(),
                 grid.rows() * grid.tileHeight() + (grid.rows() - 1) * grid.gap() };
@@ -117,38 +87,34 @@ public class VideoFeed {
         held = false;
         byte[] frame = latest;
         if (frame != null) {
-            try {
-                moles.forEach((socket, tile) -> send(socket, tile, frame));
-            } catch (RejectedExecutionException e) {
-                // The server is shutting down
-            }
+            sendAll(frame);
         }
     }
 
     /** Accepts a mole that asks for a tile that exists, and turns the rest away. */
     private void handshake(ServerWebSocketHandshake handshake) {
-        Tile tile = null;
+        Integer tile = null;
         String path = handshake.path();
         if (path.startsWith(PATH)) {
             try {
-                tile = tiles.get(Integer.parseInt(path.substring(PATH.length())));
+                tile = Integer.valueOf(path.substring(PATH.length()));
             } catch (NumberFormatException e) {
                 // Not one of ours
             }
         }
-        if (tile == null) {
+        if (tile == null || !tiles.contains(tile)) {
             handshake.reject(404);
             return;
         }
-        Tile moleTile = tile;
+        int id = tile;
         handshake.accept().onSuccess(socket -> {
-            moles.put(socket, moleTile);
+            moles.put(socket, id);
             socket.closeHandler(v -> forget(socket));
             socket.exceptionHandler(e -> forget(socket));
             // A late mole needn't wait for the next frame from the camera
             byte[] frame = latest;
             if (frame != null && !held) {
-                send(socket, moleTile, frame);
+                send(socket, id, frame);
             }
         });
     }
@@ -159,16 +125,18 @@ public class VideoFeed {
         if (held) {
             return;
         }
-        if (colours) {
-            // Hundreds of windows repainting at the camera's frame rate is a lot for the window system and the GPU
-            long now = System.nanoTime();
-            if (lastBroadcast != 0 && now - lastBroadcast < minColourIntervalNanos) {
-                return;
-            }
-            lastBroadcast = now;
+        // Hundreds of windows repainting at the camera's frame rate is a lot for the window system and the GPU
+        long now = System.nanoTime();
+        if (lastBroadcast != 0 && now - lastBroadcast < minIntervalNanos) {
+            return;
         }
+        lastBroadcast = now;
+        sendAll(frame);
+    }
+
+    private void sendAll(byte[] frame) {
         try {
-            moles.forEach((socket, tile) -> send(socket, tile, frame));
+            moles.forEach((socket, id) -> send(socket, id, frame));
         } catch (RejectedExecutionException e) {
             // The server is shutting down
         }
@@ -179,22 +147,22 @@ public class VideoFeed {
         lastSent.remove(socket);
     }
 
-    private void send(ServerWebSocket socket, Tile tile, byte[] frame) {
+    private void send(ServerWebSocket socket, int id, byte[] frame) {
         if (socket.isClosed() || socket.writeQueueFull()) {
             return;
         }
-        if (colours) {
-            byte[] colour = crop(frame, frameWidth, tile.id() % columns, tile.id() / columns, 1, 1);
-            // A mole whose colour has barely changed (camera noise) has nothing worth repainting
-            byte[] previous = lastSent.get(socket);
-            if (previous == null || differs(previous, colour)) {
-                lastSent.put(socket, colour);
-                socket.writeBinaryMessage(Buffer.buffer(colour));
-            }
-        } else {
-            socket.writeBinaryMessage(Buffer.buffer(
-                    crop(frame, frameWidth, tile.x() - left, tile.y() - top, tile.width(), tile.height())));
+        byte[] colour = pixel(frame, id);
+        // A mole whose colour has barely changed (camera noise) has nothing worth repainting
+        byte[] previous = lastSent.get(socket);
+        if (previous == null || differs(previous, colour)) {
+            lastSent.put(socket, colour);
+            socket.writeBinaryMessage(Buffer.buffer(colour));
         }
+    }
+
+    /** The three bytes of a frame's {@code index}th pixel. */
+    static byte[] pixel(byte[] frame, int index) {
+        return java.util.Arrays.copyOfRange(frame, index * 3, index * 3 + 3);
     }
 
     private static boolean differs(byte[] a, byte[] b) {
@@ -218,18 +186,5 @@ public class VideoFeed {
         }
         moles.clear();
         lastSent.clear();
-    }
-
-    /**
-     * Copies a rectangle out of a frame of 3-byte pixels.
-     *
-     * @param frameWidth the frame's width in pixels
-     */
-    static byte[] crop(byte[] frame, int frameWidth, int x, int y, int width, int height) {
-        byte[] part = new byte[width * height * 3];
-        for (int row = 0; row < height; row++) {
-            System.arraycopy(frame, ((y + row) * frameWidth + x) * 3, part, row * width * 3, width * 3);
-        }
-        return part;
     }
 }

@@ -17,18 +17,9 @@ import org.junit.jupiter.api.Test;
 
 class VideoFeedTest {
 
-    /** A 4x2 frame whose pixels are numbered 0 to 7, each pixel's three bytes the same. */
-    private static byte[] frame() {
-        byte[] frame = new byte[4 * 2 * 3];
-        for (int i = 0; i < frame.length; i++) {
-            frame[i] = (byte) (i / 3);
-        }
-        return frame;
-    }
-
     @Test
-    void cropTakesTheTilesPixels() {
-        assertArrayEquals(new byte[] { 2, 2, 2, 3, 3, 3, 6, 6, 6, 7, 7, 7 }, VideoFeed.crop(frame(), 4, 2, 0, 2, 2));
+    void aMoleGetsItsOwnPixel() {
+        assertArrayEquals(new byte[] { 4, 5, 6 }, VideoFeed.pixel(new byte[] { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 6 }, 3));
     }
 
     @Test
@@ -40,41 +31,9 @@ class VideoFeedTest {
     }
 
     @Test
-    void aMoleGetsItsOwnPartOfEachFrameOverItsWebsocket() throws Exception {
-        Vertx vertx = Vertx.vertx();
-        Grid grid = new Grid(2, 1, 2, 2, 0, 0, 0);
-        VideoFeed feed = new VideoFeed(grid, 4);
-        try {
-            int port = feed.listen(vertx, 0);
-            CompletableFuture<byte[]> received = new CompletableFuture<>();
-            WebSocket socket = HttpClient.newHttpClient().newWebSocketBuilder()
-                    .buildAsync(URI.create(VideoFeed.url(port, 1)), new WebSocket.Listener() {
-                        @Override
-                        public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer data, boolean last) {
-                            byte[] bytes = new byte[data.remaining()];
-                            data.get(bytes);
-                            received.complete(bytes);
-                            ws.request(1);
-                            return null;
-                        }
-                    }).get(5, TimeUnit.SECONDS);
-            // The server sees the connection a moment after the client does
-            for (int i = 0; i < 50 && !received.isDone(); i++) {
-                feed.frame(frame());
-                Thread.sleep(50);
-            }
-            assertArrayEquals(VideoFeed.crop(frame(), 4, 2, 0, 2, 2), received.get(1, TimeUnit.SECONDS));
-            socket.abort();
-        } finally {
-            feed.stop();
-            vertx.close();
-        }
-    }
-
-    @Test
     void unknownTilesAreRejected() throws Exception {
         Vertx vertx = Vertx.vertx();
-        VideoFeed feed = new VideoFeed(new Grid(1, 1, 2, 2, 0, 0, 0), 2);
+        VideoFeed feed = new VideoFeed(new Grid(1, 1, 2, 2, 0, 0, 0));
         try {
             int port = feed.listen(vertx, 0);
             var attempt = HttpClient.newHttpClient().newWebSocketBuilder()
@@ -93,9 +52,9 @@ class VideoFeedTest {
     }
 
     @Test
-    void aColourFeedGivesEachMoleOnePixel() throws Exception {
+    void eachMoleGetsItsPixelOverItsWebsocket() throws Exception {
         Vertx vertx = Vertx.vertx();
-        VideoFeed feed = VideoFeed.colours(new Grid(2, 2, 10, 10, 0, 0, 0));
+        VideoFeed feed = new VideoFeed(new Grid(2, 2, 10, 10, 0, 0, 0));
         try {
             int port = feed.listen(vertx, 0);
             CompletableFuture<byte[]> received = new CompletableFuture<>();
@@ -123,7 +82,7 @@ class VideoFeedTest {
     @Test
     void aHeldFeedSendsNothingUntilReleased() throws Exception {
         Vertx vertx = Vertx.vertx();
-        VideoFeed feed = VideoFeed.colours(new Grid(2, 2, 10, 10, 0, 0, 0));
+        VideoFeed feed = new VideoFeed(new Grid(2, 2, 10, 10, 0, 0, 0));
         try {
             int port = feed.listen(vertx, 0);
             feed.hold();

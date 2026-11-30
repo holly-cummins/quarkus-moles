@@ -21,7 +21,7 @@ class CameraAdaptTest {
             "[in#0 @ 0x7ab2c0c000] Error opening input: Input/output error");
 
     private static Camera camera(String inputOptions, int width, int height) {
-        return new Camera(new Camera.Settings("avfoundation", "0", inputOptions, 15, true), width, height);
+        return new Camera(new Camera.Settings("avfoundation", "0", inputOptions, 15, true), width, height, width, height);
     }
 
     @Test

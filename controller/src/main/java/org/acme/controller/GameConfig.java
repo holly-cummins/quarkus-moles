@@ -18,7 +18,7 @@ public interface GameConfig {
 
     /**
      * Roughly how many slots the grid should have; {@code --count} overrides it. Without it, the game's default
-     * applies: 12 for whack-a-mole, and for molecam as many as the machine can take (colour) or 16 (video).
+     * applies: 12 for whack-a-mole, and for molecam as many as the machine can take.
      */
     Optional<Integer> count();
 
@@ -48,16 +48,12 @@ public interface GameConfig {
     @WithDefault("8765")
     int videoPort();
 
-    /** What molecam's moles show: one colour each, or their part of the picture. */
-    @WithDefault("colour")
-    VideoMode videoMode();
-
     /** What the moles draw with; only AWT moles play the games, the others are for comparing how heavy each is. */
     @WithDefault("awt")
     Toolkit toolkit();
 
     /**
-     * In molecam's colour mode, how many times a second, at most, the moles get new colours; never more than the
+     * In molecam, how many times a second, at most, the moles get new colours; never more than the
      * camera's frame rate. {@code --fps} overrides it. The default depends on the toolkit: 10 for AWT, whose moles
      * load the GPU, and the camera's rate for the others.
      */

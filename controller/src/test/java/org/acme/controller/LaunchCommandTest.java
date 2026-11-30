@@ -25,6 +25,13 @@ class LaunchCommandTest {
     }
 
     @Test
+    @Launch(value = { "launch", "--dry-run", "--toolkit", "ffm" }, exitCode = 2)
+    void otherToolkitsOnlyShowMolecamsColours(LaunchResult result) {
+        assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
+                result.getErrorOutput());
+    }
+
+    @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "12" })
     void exactlyOneMoleIsTheTarget(LaunchResult result) {
         assertEquals(1, moleCommands(result).stream().filter(line -> line.contains("-Dmole.target=true")).count());

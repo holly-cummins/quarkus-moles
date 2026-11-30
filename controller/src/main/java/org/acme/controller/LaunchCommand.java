@@ -73,14 +73,8 @@ public class LaunchCommand implements Runnable {
                     + "macOS (default: moles.camera.device)")
     String camera;
 
-    @Option(names = "--video-mode", paramLabel = "MODE",
-            description = "For molecam, what each mole shows: ${COMPLETION-CANDIDATES}. colour is the average colour "
-                    + "of the part of the picture behind the mole, so there can be a lot of moles; video is that part "
-                    + "of the picture itself (default: moles.video-mode, colour)")
-    VideoMode videoMode;
-
     @Option(names = "--fps",
-            description = "For molecam: the camera's frame rate, and in colour mode how many times a second the moles "
+            description = "For molecam: the camera's frame rate, and how many times a second the moles "
                     + "get new colours (default: moles.camera.fps and moles.colour-fps, which depend on the toolkit: "
                     + "15 and 10 for AWT, 30 for the others)")
     Integer fps;
@@ -99,11 +93,10 @@ public class LaunchCommand implements Runnable {
         Grid grid;
         Board board;
         Camera camera = null;
-        boolean colours = game.showsVideo() && (videoMode != null ? videoMode : config.videoMode()) == VideoMode.COLOUR;
         MoleLauncher launcher;
         try {
             launcher = new MoleLauncher(toolkit != null ? toolkit : config.toolkit(), mode, borderless,
-                    game.showsVideo() ? config.videoPort() : -1, colours, smallRyeConfig.getProfiles());
+                    game.showsVideo() ? config.videoPort() : -1, smallRyeConfig.getProfiles());
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
@@ -115,16 +108,15 @@ public class LaunchCommand implements Runnable {
             throw new ParameterException(spec.commandLine(), "Frame rates must be more than 0");
         }
         try {
-            int slots = count != null ? count : config.count().orElseGet(() -> colours
+            int slots = count != null ? count : config.count().orElseGet(() -> game.showsVideo()
                     ? manyMoles(launcher, aspectRatio)
-                    : game.showsVideo() ? 16 : 12);
+                    : 12);
             grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);
                 Camera.Settings settings = Camera.Settings.resolve(config.camera(), this.camera, cameraFps);
-                camera = colours ? Camera.shrunk(settings, grid.columns(), grid.rows(), size[0], size[1])
-                        : new Camera(settings, size[0], size[1]);
+                camera = new Camera(settings, grid.columns(), grid.rows(), size[0], size[1]);
             }
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
@@ -148,11 +140,9 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        VideoFeed feed = camera == null ? null
-                : colours ? VideoFeed.colours(grid, colourFps) : new VideoFeed(grid, camera.width());
+        VideoFeed feed = camera == null ? null : new VideoFeed(grid, colourFps);
         if (camera != null) {
-            System.out.printf("Camera at %d fps%s%n", cameraFps,
-                    colours ? ", colours to the moles at up to " + colourFps + " fps" : "");
+            System.out.printf("Camera at %d fps, colours to the moles at up to %d fps%n", cameraFps, colourFps);
         }
         Fleet fleet = new Fleet(board, launcher, game,
                 config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));

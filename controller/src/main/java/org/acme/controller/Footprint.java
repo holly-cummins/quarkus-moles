@@ -183,7 +183,7 @@ final class Footprint {
         long before = availableMemory();
         // Small borderless windows in a row along the top, like molecam's
         Grid grid = new Grid(MOLES, 1, 80, 45, 0, 0, 10);
-        VideoFeed feed = VideoFeed.colours(grid);
+        VideoFeed feed = new VideoFeed(grid);
         int port;
         try {
             port = feed.listen(vertx, 0);

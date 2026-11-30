@@ -16,9 +16,8 @@ import java.util.regex.Pattern;
 
 /**
  * A webcam, read by an {@code ffmpeg} child process. ffmpeg opens the camera, mirrors the picture (unless told not
- * to), scales and crops it to cover exactly the area the moles tile, and writes raw frames, one after another, with no
- * header: three bytes (blue, green, red) per pixel, row by row. That is the pixel layout of AWT's
- * {@code TYPE_3BYTE_BGR} images, so a mole can use the bytes as they come.
+ * to), crops it to the shape of the area the moles tile, averages it down to a pixel per mole, and writes raw frames,
+ * one after another, with no header: three bytes (blue, green, red) per pixel, row by row.
  */
 public class Camera {
 
@@ -47,34 +46,27 @@ public class Camera {
     private final Settings settings;
     private final int width;
     private final int height;
-    /** The size of the picture the output is a shrunk copy of, or 0 if the output is the picture itself. */
-    private int coverWidth;
-    private int coverHeight;
+    private final int coverWidth;
+    private final int coverHeight;
     private volatile Process ffmpeg;
     private volatile boolean stopped;
-
-    /** @param width,height the size of the frames to produce, in pixels */
-    public Camera(Settings settings, int width, int height) {
-        if (width < 1 || height < 1) {
-            throw new IllegalArgumentException("The video needs a size");
-        }
-        this.settings = settings;
-        this.width = width;
-        this.height = height;
-    }
 
     /**
      * A camera whose frames are a shrunk copy of a picture {@code coverWidth} x {@code coverHeight} in size, each pixel
      * the average of the part of the picture it stands for. The picture is cropped to the shape of the area, not
      * squashed.
      *
-     * @param width,height the size of the frames to produce, in pixels: one for each thing that shows a colour
+     * @param width,height the size of the frames to produce, in pixels: one for each mole
      */
-    public static Camera shrunk(Settings settings, int width, int height, int coverWidth, int coverHeight) {
-        Camera camera = new Camera(settings, width, height);
-        camera.coverWidth = coverWidth;
-        camera.coverHeight = coverHeight;
-        return camera;
+    public Camera(Settings settings, int width, int height, int coverWidth, int coverHeight) {
+        if (width < 1 || height < 1 || coverWidth < 1 || coverHeight < 1) {
+            throw new IllegalArgumentException("The video needs a size");
+        }
+        this.settings = settings;
+        this.width = width;
+        this.height = height;
+        this.coverWidth = coverWidth;
+        this.coverHeight = coverHeight;
     }
 
     public int width() {
@@ -121,13 +113,10 @@ public class Camera {
         command.addAll(extraInputOptions);
         command.add("-i");
         command.add(settings.device());
-        // Scale up until the picture covers the whole area, then crop what hangs over the edges
-        String filters = (settings.mirror() ? "hflip," : "") + "fps=" + settings.fps() + (coverWidth > 0
-                // Crop to the shape of the area, then let the scaler average each patch into a pixel
-                ? ",crop='min(iw,ih*" + coverWidth + "/" + coverHeight + ")':'min(ih,iw*" + coverHeight + "/"
-                        + coverWidth + ")',scale=" + width + ":" + height + ":flags=area"
-                : ",scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":"
-                        + height);
+        // Crop to the shape of the area, then let the scaler average each patch into a pixel
+        String filters = (settings.mirror() ? "hflip," : "") + "fps=" + settings.fps() + ",crop='min(iw,ih*"
+                + coverWidth + "/" + coverHeight + ")':'min(ih,iw*" + coverHeight + "/" + coverWidth + ")',scale="
+                + width + ":" + height + ":flags=area";
         command.addAll(List.of("-an", "-vf", filters, "-f", "rawvideo", "-pix_fmt", "bgr24", "-"));
         return command;
     }

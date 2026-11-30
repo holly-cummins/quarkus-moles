@@ -35,6 +35,7 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.acme.mole.feed.ColourFeed;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -108,7 +109,7 @@ public class MoleWindow {
     @ConfigProperty(name = "mole.height", defaultValue = "200")
     int height;
 
-    /** Borderless windows tile seamlessly (video); bordered ones have a close button (apocalypse). */
+    /** Borderless windows tile seamlessly (molecam); bordered ones have a close button (apocalypse). */
     @ConfigProperty(name = "mole.borderless", defaultValue = "false")
     boolean borderless;
 
@@ -121,16 +122,12 @@ public class MoleWindow {
     boolean replacement;
 
     /**
-     * Show video instead of the usual contents: the mole connects to this websocket URL, where the controller sends it
-     * a frame at a time, {@code width} x {@code height} pixels of three bytes (blue, green, red) in each binary
-     * message. When the connection closes (the controller has gone), the mole closes.
+     * Show molecam's colours instead of the usual contents: the mole connects to this websocket URL, where the
+     * controller sends it its pixel of the video, and the whole mole is that colour. When the connection closes (the
+     * controller has gone), the mole closes.
      */
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
-
-    /** With {@code video-url}: each message is a single pixel, three bytes, and the whole mole is that colour. */
-    @ConfigProperty(name = "mole.video-colour", defaultValue = "false")
-    boolean videoColour;
 
     @Inject
     EntranceConfig entranceConfig;
@@ -150,7 +147,8 @@ public class MoleWindow {
     private Font captionFont;
     private Image logo;
     private Entrance entrance;
-    private VideoFrame videoFrame;
+    /** Molecam's latest colour for this mole, or null until the first arrives. */
+    private volatile Color colour;
 
     void started(@Observes StartupEvent event) {
         quarkusMillis = QuarkusStartup.millisSinceBoot();
@@ -212,14 +210,11 @@ public class MoleWindow {
                 }
             });
         }
-        if (videoUrl.isPresent()) {
-            videoFrame = videoColour ? new VideoFrame(1, 1) : new VideoFrame(width, height);
-        }
         frame.setVisible(true);
-        if (videoUrl.isPresent()) {
-            videoFrame.connect(URI.create(videoUrl.get()), () -> canvas.repaint(),
-                    () -> EventQueue.invokeLater(this::close));
-        }
+        videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url), rgb -> {
+            colour = new Color(rgb);
+            canvas.repaint();
+        }, () -> EventQueue.invokeLater(this::close)));
         if (replacement) {
             entrance = new Entrance(entranceConfig, canvas, MOLE_BROWN);
             entrance.start();
@@ -286,11 +281,11 @@ public class MoleWindow {
     }
 
     private void draw(Graphics2D g, Rectangle area) {
-        if (videoFrame != null) {
-            // Nothing else, so the video is all there is to see; brown until the first frame arrives
-            g.setColor(MOLE_BROWN);
+        if (videoUrl.isPresent()) {
+            // Nothing else, so the colour is all there is to see; brown until the first arrives
+            Color shown = colour;
+            g.setColor(shown != null ? shown : MOLE_BROWN);
             g.fillRect(area.x, area.y, area.width, area.height);
-            videoFrame.paint(g, area);
             return;
         }
         g.setColor(entrance != null ? entrance.background() : MOLE_BROWN);

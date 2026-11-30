@@ -17,8 +17,8 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
-            "--camera", "/dev/video7", "--video-mode", "video" })
-    void tilesTheScreenWithBorderlessVideoMoles(LaunchResult result) {
+            "--camera", "/dev/video7", "-n", "16" })
+    void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         // 16 slots of 480x270, with no gaps, fill the screen
         assertEquals(16, moles.size(), String.join("\n", moles));
@@ -32,17 +32,16 @@ class MolecamCommandTest {
         String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
                 .orElseThrow();
         assertTrue(ffmpeg.contains("-i /dev/video7"), ffmpeg);
-        assertTrue(ffmpeg.contains("hflip,fps=15,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080"),
+        assertTrue(ffmpeg.contains("hflip,fps=15,crop='min(iw,ih*1920/1080)':'min(ih,iw*1080/1920)',scale=4:4:flags=area"),
                 ffmpeg);
     }
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
             "--camera", "/dev/video7", "-n", "12" })
-    void colourIsTheDefaultAndGivesEachMoleOnePixel(LaunchResult result) {
+    void eachMoleIsOnePixel(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(12, moles.size(), String.join("\n", moles));
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-colour=true")));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.borderless=true")));
 
         // 12 slots pack best as 3 columns and 4 rows of 480x270, 1440x1080 in all, so ffmpeg crops the picture to that shape
@@ -60,7 +59,6 @@ class MolecamCommandTest {
         assertEquals(4, moles.size(), String.join("\n", moles));
         assertTrue(moles.stream().allMatch(line -> line.startsWith("mole-ffm/target/mole-ffm-1.0.0-SNAPSHOT-runner ")),
                 moles.getFirst());
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-colour=true")));
         // They hardly touch the GPU, so the camera runs faster than for AWT moles
         assertTrue(ffmpeg(result).contains(",fps=30,"), ffmpeg(result));
     }
@@ -83,13 +81,5 @@ class MolecamCommandTest {
                 .orElseThrow();
         assertTrue(mole.contains(" --enable-native-access=ALL-UNNAMED "), mole);
         assertTrue(mole.endsWith(" -jar mole-swt/target/quarkus-app/quarkus-run.jar"), mole);
-    }
-
-    @Test
-    @Launch(value = { "launch", "--dry-run", "--toolkit", "ffm", "--video-mode", "video", "--camera", "/dev/video7" },
-            exitCode = 2)
-    void otherToolkitsOnlyShowColours(LaunchResult result) {
-        assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
-                result.getErrorOutput());
     }
 }
