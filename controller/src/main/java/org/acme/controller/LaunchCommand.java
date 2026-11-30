@@ -53,6 +53,11 @@ public class LaunchCommand implements Runnable {
             + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100)")
     Integer windowSize;
 
+    @Option(names = "--fill", paramLabel = "PERCENT", description = "How much of the screen the grid covers, as a "
+            + "percentage of each side, centred; the number of moles stays the same, so less of the screen means "
+            + "smaller tiles (default: moles.fill, 100, or 70 for molecam)")
+    Integer fill;
+
     @Option(names = "--screen-width", defaultValue = "1920", description = "Screen width in pixels (default: ${DEFAULT-VALUE})")
     int screenWidth;
 
@@ -147,7 +152,11 @@ public class LaunchCommand implements Runnable {
                 // finer slots for the moles to move into where the picture is interesting
                 slots = (int) Math.ceil(slots * 100.0 / (100 - emptyPercent));
             }
-            grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
+            int fillPercent = fill != null ? fill : config.fill();
+            if (fillPercent < 1 || fillPercent > 100) {
+                throw new IllegalArgumentException("--fill is a percentage of the screen, from 1 to 100, not " + fillPercent);
+            }
+            grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap(), fillPercent);
             board = new Board(grid.tiles(), emptyPercent, game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);

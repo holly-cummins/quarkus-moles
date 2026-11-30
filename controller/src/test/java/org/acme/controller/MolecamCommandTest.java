@@ -20,26 +20,27 @@ class MolecamCommandTest {
             "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "144" })
     void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
-        // 144 square slots of 120, 16 x 9 with no gaps, fill the screen, and each window fills its tile
+        // 144 square slots of 84, 16 x 9 with no gaps, fill the middle 70% of the screen each way, 1344x756 from
+        // (288, 162), and each window fills its tile
         assertEquals(144, moles.size(), String.join("\n", moles));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.borderless=true")));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-url=ws://127.0.0.1:8765/video/")));
         assertTrue(moles.get(5).contains("-Dmole.video-url=ws://127.0.0.1:8765/video/5 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.target=false")));
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=120 -Dmole.height=120")));
-        assertTrue(moles.get(5).contains("-Dmole.x=600 -Dmole.y=0 "), moles.get(5));
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=84 -Dmole.height=84")));
+        assertTrue(moles.get(5).contains("-Dmole.x=708 -Dmole.y=162 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dquarkus.profile=molecam")));
 
         String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
                 .orElseThrow();
         assertTrue(ffmpeg.contains("-i /dev/video7"), ffmpeg);
-        assertTrue(ffmpeg.contains("hflip,fps=15,crop='min(iw,ih*1920/1080)':'min(ih,iw*1080/1920)',scale=16:9:flags=area"),
+        assertTrue(ffmpeg.contains("hflip,fps=15,crop='min(iw,ih*1344/756)':'min(ih,iw*756/1344)',scale=16:9:flags=area"),
                 ffmpeg);
     }
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
-            "--camera", "/dev/video7", "--sparseness", "0", "-n", "12", "--window-size", "100" })
+            "--camera", "/dev/video7", "--sparseness", "0", "-n", "12", "--window-size", "100", "--fill", "100" })
     void eachMoleIsOnePixel(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(12, moles.size(), String.join("\n", moles));
@@ -86,7 +87,7 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
-            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "85" })
+            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "85", "--fill", "100" })
     void windowsCanStandApart(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         // 16 square slots fit best as 6 x 3 of 320, and each window is 85% of that each way

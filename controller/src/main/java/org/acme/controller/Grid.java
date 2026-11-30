@@ -15,6 +15,19 @@ public record Grid(int columns, int rows, int tileWidth, int tileHeight, int lef
      * copy of the screen. With an aspect ratio of 1, the tiles are square, and the grid's shape follows the screen.
      */
     public static Grid fit(int count, int screenWidth, int screenHeight, double aspectRatio, int gap) {
+        return fit(count, screenWidth, screenHeight, aspectRatio, gap, 100);
+    }
+
+    /** As {@link #fit(int, int, int, double, int)}, in the middle {@code fillPercent} of the screen each way. */
+    public static Grid fit(int count, int screenWidth, int screenHeight, double aspectRatio, int gap, int fillPercent) {
+        int areaWidth = screenWidth * fillPercent / 100;
+        int areaHeight = screenHeight * fillPercent / 100;
+        Grid grid = fitArea(count, areaWidth, areaHeight, aspectRatio, gap);
+        return new Grid(grid.columns, grid.rows, grid.tileWidth, grid.tileHeight,
+                grid.left + (screenWidth - areaWidth) / 2, grid.top + (screenHeight - areaHeight) / 2, grid.gap);
+    }
+
+    private static Grid fitArea(int count, int screenWidth, int screenHeight, double aspectRatio, int gap) {
         if (count < 1) {
             throw new IllegalArgumentException("Need at least one tile");
         }

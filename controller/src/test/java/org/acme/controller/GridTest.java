@@ -65,4 +65,15 @@ class GridTest {
             assertTrue(tile.y() + tile.height() <= screenHeight - grid.gap(), tile.toString());
         }
     }
+
+    @Test
+    void canFillJustTheMiddleOfTheScreen() {
+        // 144 squares in the middle 50% of a 1920x1080 screen: a 16x9 grid of 60, from (480, 270)
+        Grid grid = Grid.fit(144, 1920, 1080, 1.0, 0, 50);
+        assertEquals(16, grid.columns());
+        assertEquals(9, grid.rows());
+        assertEquals(60, grid.tileWidth());
+        assertEquals(480, grid.left());
+        assertEquals(270, grid.top());
+    }
 }

@@ -55,6 +55,13 @@ public interface GameConfig {
     @WithDefault("100")
     int windowSize();
 
+    /**
+     * How much of the screen the grid covers, as a percentage of each side, centred; {@code --fill} overrides it. The
+     * number of moles doesn't change, so less of the screen means smaller tiles, and a sharper picture in molecam.
+     */
+    @WithDefault("100")
+    int fill();
+
     /** The port the controller serves molecam's video on, for the moles to connect to. Only this machine can connect. */
     @WithDefault("8765")
     int videoPort();
