@@ -34,6 +34,12 @@ public interface GameConfig {
     @WithDefault("false")
     boolean square();
 
+    /**
+     * How many of the first moles may be starting at the same time; each that paints its window lets another start.
+     * The default is the number of CPU cores.
+     */
+    Optional<Integer> startingAtOnce();
+
     /** Pixels between tiles; {@code --gap} overrides it. */
     @WithDefault("20")
     int gap();

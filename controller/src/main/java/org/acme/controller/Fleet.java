@@ -1,11 +1,14 @@
 package org.acme.controller;
 
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The running moles, playing a {@link Game}.
@@ -25,34 +28,81 @@ public class Fleet {
 
     /** A mole that fails this quickly is broken rather than closed, so relaunching it would just loop. */
     private static final Duration CRASH_WINDOW = Duration.ofSeconds(1);
+    /** A starting mole that hasn't painted by now no longer holds up the next one. */
+    static final long READY_TIMEOUT_SECONDS = 5;
 
     private final Board board;
     private final MoleLauncher launcher;
     private final Game game;
+    private final int startingAtOnce;
     private final Set<Process> processes = new HashSet<>();
     private int moles;
     private int whacked;
     private boolean stopped;
     private CompletableFuture<Void> allReady = CompletableFuture.completedFuture(null);
 
-    public Fleet(Board board, MoleLauncher launcher, Game game) {
+    /**
+     * @param startingAtOnce how many moles {@link #start()} lets start at the same time; the rest wait their turn
+     */
+    public Fleet(Board board, MoleLauncher launcher, Game game, int startingAtOnce) {
         this.board = board;
         this.launcher = launcher;
         this.game = game;
+        this.startingAtOnce = Math.max(1, startingAtOnce);
     }
 
-    /** Launches a mole in every slot the board starts with, all at once, and returns how many are running. */
-    public synchronized int start() {
+    /**
+     * Launches a mole in every slot the board starts with, and returns without waiting; {@link #allReady()} says when
+     * they're up.
+     * <p>
+     * Only a few moles start at a time, and each one that paints its window lets the next one start. Starting hundreds
+     * at once has them all compete for the CPU and the window system, so no window appears until nearly all of them
+     * do; a few at a time, windows appear steadily from the first moment.
+     */
+    public synchronized void start() {
         List<Tile> initial = board.initial();
         Tile target = initial.get(ThreadLocalRandom.current().nextInt(initial.size()));
-        List<CompletableFuture<Void>> ready = new java.util.ArrayList<>();
-        initial.forEach(tile -> ready
-                .add(launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false)));
-        allReady = CompletableFuture.allOf(ready.toArray(CompletableFuture[]::new)).handle((v, e) -> null);
+        Deque<Tile> waiting = new ArrayDeque<>(initial);
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        allReady = done;
+        int[] unfinished = { initial.size() };
+        Runnable next = new Runnable() {
+            @Override
+            public void run() {
+                Tile tile;
+                synchronized (Fleet.this) {
+                    tile = waiting.poll();
+                }
+                if (tile == null) {
+                    return;
+                }
+                launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false)
+                        .orTimeout(READY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                        .whenComplete((v, e) -> {
+                            if (e instanceof java.util.concurrent.TimeoutException) {
+                                System.err.printf("Mole %d didn't say it was ready within %d s; starting the next anyway%n",
+                                        tile.id(), READY_TIMEOUT_SECONDS);
+                            }
+                            synchronized (Fleet.this) {
+                                if (--unfinished[0] == 0) {
+                                    done.complete(null);
+                                }
+                            }
+                            run();
+                        });
+            }
+        };
+        for (int i = 0; i < Math.min(startingAtOnce, initial.size()); i++) {
+            next.run();
+        }
+    }
+
+    /** How many moles are running. */
+    public synchronized int running() {
         return moles;
     }
 
-    /** Completes once every mole that {@link #start()} launched has painted its window, or failed or exited. */
+    /** Completes once every mole that {@link #start()} launched has painted its window, or failed, exited or timed out. */
     public synchronized CompletableFuture<Void> allReady() {
         return allReady;
     }

@@ -128,12 +128,16 @@ public class MoleLauncher {
     }
 
     /**
-     * Reads the mole's output on a virtual thread, completing the future when the mole says it's ready, and passing
+     * Reads the mole's output on a thread of its own, completing the future when the mole says it's ready, and passing
      * everything else through to the controller's own output.
+     * <p>
+     * A platform thread, not a virtual one: reading a pipe pins a virtual thread to its carrier, and there are at most
+     * 256 carriers, so with a few hundred moles every carrier would be stuck waiting on a mole, and nothing else that
+     * runs on virtual threads, such as the next mole's reader or the camera, would get to run.
      */
     private static CompletableFuture<Void> watchForReady(Process mole) {
         CompletableFuture<Void> ready = new CompletableFuture<>();
-        Thread.ofVirtual().name("mole-output-" + mole.pid()).start(() -> {
+        Thread.ofPlatform().daemon().stackSize(256 << 10).name("mole-output-" + mole.pid()).start(() -> {
             try (BufferedReader output = mole.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
                     if (line.equals(READY)) {

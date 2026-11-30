@@ -126,7 +126,8 @@ public class LaunchCommand implements Runnable {
 
         VideoFeed feed = camera == null ? null
                 : colours ? VideoFeed.colours(grid) : new VideoFeed(grid, camera.width());
-        Fleet fleet = new Fleet(board, launcher, game);
+        Fleet fleet = new Fleet(board, launcher, game,
+                config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));
         Spawner spawner = new Spawner(fleet, () -> gameOver(fleet));
         Camera webcam = camera;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -168,15 +169,18 @@ public class LaunchCommand implements Runnable {
                 // Moles open faster with nothing to paint; the video starts once they're all up
                 feed.hold();
             }
-            int launched = fleet.start();
-            if (feed != null) {
-                fleet.allReady().orTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                        .whenComplete((v, e) -> feed.release());
-            }
-            startedNanos = System.nanoTime();
-            System.out.printf("%s: spawned %d %s moles in %.1f ms, on a %dx%d grid of %dx%d tiles with %d empty%n",
-                    game, launched, launcher.mode(), (startedNanos - start) / 1e6, grid.columns(), grid.rows(),
-                    grid.tileWidth(), grid.tileHeight(), board.empty().size());
+            System.out.printf("%s: starting %d %s moles, on a %dx%d grid of %dx%d tiles with %d empty%n", game,
+                    board.initial().size(), launcher.mode(), grid.columns(), grid.rows(), grid.tileWidth(),
+                    grid.tileHeight(), board.empty().size());
+            fleet.start();
+            fleet.allReady().whenComplete((v, e) -> {
+                startedNanos = System.nanoTime();
+                System.out.printf("%s: %d %s moles up in %.1f ms%n", game, fleet.running(), launcher.mode(),
+                        (startedNanos - start) / 1e6);
+                if (feed != null) {
+                    feed.release();
+                }
+            });
         }
         try {
             fleet.await();

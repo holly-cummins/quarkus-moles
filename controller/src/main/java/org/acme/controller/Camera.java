@@ -219,14 +219,15 @@ public class Camera {
     public void start(Consumer<byte[]> onFrame, Consumer<String> onEnd) throws IOException {
         Process process = launch(List.of());
         ffmpeg = process;
-        Thread.ofVirtual().name("camera-frames").start(() -> {
+        // Platform threads: they spend their lives blocked reading pipes, which pins a virtual thread to a carrier
+        Thread.ofPlatform().daemon().name("camera-frames").start(() -> {
             List<String> inputExtra = List.of();
             Process current = process;
             String reason = null;
             for (int attempt = 1;; attempt++) {
                 List<String> log = Collections.synchronizedList(new ArrayList<>());
                 Process running = current;
-                Thread errors = Thread.ofVirtual().start(() -> {
+                Thread errors = Thread.ofPlatform().daemon().name("camera-log").start(() -> {
                     try (BufferedReader r = new BufferedReader(new InputStreamReader(
                             running.getErrorStream(), StandardCharsets.UTF_8))) {
                         for (String line; (line = r.readLine()) != null;) {
