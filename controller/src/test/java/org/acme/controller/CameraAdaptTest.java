@@ -66,4 +66,14 @@ class CameraAdaptTest {
     void doesNotRetryForUnrelatedFailures() {
         assertTrue(camera("", 640, 480).fixesFor(List.of("[in#0] Device or resource busy"), List.of()).isEmpty());
     }
+
+    @Test
+    void handlesTheMacPixelFormatMessage() {
+        List<String> log = List.of(
+                "[in#0 @ 0x74a1018000] Selected pixel format (yuv420p) is not supported by the input device.",
+                "[in#0 @ 0x74a1018000] Supported pixel formats:", "[in#0 @ 0x74a1018000]   uyvy422",
+                "[in#0 @ 0x74a1018000]   yuyv422", "[in#0 @ 0x74a1018000]   nv12", "[in#0 @ 0x74a1018000]   0rgb",
+                "[in#0 @ 0x74a1018000]   bgr0");
+        assertEquals(List.of("-pixel_format", "uyvy422"), camera("", 1920, 1080).fixesFor(log, List.of()));
+    }
 }
