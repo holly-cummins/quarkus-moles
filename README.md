@@ -176,7 +176,7 @@ Moles float above every other window, so with enough of them, or on a small scre
 
 1. **Press Ctrl-C.** The moles never take keyboard focus, so unless you've clicked on one, the controller's terminal still has it, and Ctrl-C stops the controller and closes the moles.
 2. **If you've clicked on a mole,** press Cmd-Tab (Alt-Tab elsewhere) to switch back to your terminal, then Ctrl-C. Native moles aren't in the Cmd-Tab list, so the terminal is easy to find; its window stays hidden behind the moles, but it gets your keystrokes.
-3. **If that doesn't work,** open a new terminal and stop the controller: on macOS, Cmd-Space opens Spotlight, which shows above the moles, to start Terminal. Type, even if you can't see it, `pkill -f quarkus-run.jar` (or `pkill -f controller-1.0.0-SNAPSHOT-runner` for a native controller). The moles close once the controller has gone; if any stay, `pkill -f mole.id=` closes them, as every mole is started with a `-Dmole.id`.
+3. **If that doesn't work,** open a new terminal and stop the controller: on macOS, Cmd-Space opens Spotlight, which shows above the moles, to start Terminal. Type, even if you can't see it, `pkill -f quarkus-run.jar`. The moles close once the controller has gone; if any stay, `pkill -f mole.id=` closes them, as every mole is started with a `-Dmole.id`.
 4. **As a last resort,** log out (Cmd-Shift-Q on macOS), or run the same `pkill` commands over `ssh` from another machine.
 
 JVM moles on macOS each get a Dock icon, because the `java` launcher isn't an app bundle; native moles don't. Set `MOLE_MACOS_HIDE_DOCK_ICON=true` before starting the controller to keep JVM moles out of the Dock too.
