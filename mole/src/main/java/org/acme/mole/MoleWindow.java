@@ -46,8 +46,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * The window shows its PID in the title bar. Its contents show two startup times: how long Quarkus took to
  * start, as in its "started in" log line, and how long it took from being launched to the window's first paint.
  * <p>
- * One mole at a time is the target: it shows the Quarkus logo, and closes when clicked. Clicks on other moles do
- * nothing. A mole that appears during a game, rather than at the start, makes an {@link Entrance}.
+ * One mole at a time is the target: it shows a mole, and closes when clicked. The other moles show the Quarkus logo,
+ * and clicks on them do nothing; molecam's moles show only their colour. A mole that appears during a game, rather than at the start, makes an {@link Entrance}.
  * <p>
  * Once its window has painted, the mole prints {@value #READY} on its own line, so the controller knows it is up.
  * When its window closes, the mole exits.
@@ -152,7 +152,8 @@ public class MoleWindow {
     private List<String[]> lines;
     private Font timeFont;
     private Font captionFont;
-    private Image logo;
+    /** The picture at the top of the window: a mole for a target, the Quarkus logo for the rest. */
+    private Image picture;
     private Entrance entrance;
     /** Molecam's latest colour for this mole, or null until the first arrives. */
     private volatile Color colour;
@@ -207,8 +208,10 @@ public class MoleWindow {
                 close();
             }
         });
+        if (videoUrl.isEmpty()) {
+            picture = loadPicture(target ? "/mole.png" : "/quarkus-hand-drawn.png");
+        }
         if (target) {
-            logo = loadLogo();
             canvas.setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
             canvas.addMouseListener(new MouseAdapter() {
                 @Override
@@ -241,10 +244,10 @@ public class MoleWindow {
         frame.dispose();
     }
 
-    /** Loads the logo before the window opens, so it is in the first paint. */
-    private Image loadLogo() {
+    /** Loads a picture before the window opens, so it is in the first paint. */
+    private Image loadPicture(String resource) {
         Image image;
-        try (InputStream in = MoleWindow.class.getResourceAsStream("/quarkus-logo.png")) {
+        try (InputStream in = MoleWindow.class.getResourceAsStream(resource)) {
             image = Toolkit.getDefaultToolkit().createImage(in.readAllBytes());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -254,7 +257,7 @@ public class MoleWindow {
         try {
             tracker.waitForAll();
         } catch (InterruptedException e) {
-            // Paint without waiting; the logo appears once it has loaded
+            // Paint without waiting; the picture appears once it has loaded
             Thread.currentThread().interrupt();
         }
         return image;
@@ -301,8 +304,8 @@ public class MoleWindow {
         if (entrance != null) {
             entrance.paint(g, area);
         }
-        if (logo != null) {
-            area = drawLogo(g, area);
+        if (picture != null) {
+            area = drawPicture(g, area);
         }
         if (timeFont == null) {
             // Each line is a caption above a time; give the times most of the height
@@ -323,13 +326,22 @@ public class MoleWindow {
         }
     }
 
-    /** Draws the logo, scaled to fit the top of the window, and returns the area left below it for the text. */
-    private Rectangle drawLogo(Graphics2D g, Rectangle area) {
-        int size = Math.min(area.width * 8 / 10, area.height * 55 / 100);
+    /**
+     * Draws the picture, scaled to fit the top of the window without changing its shape, and returns the area left
+     * below it for the text.
+     */
+    private Rectangle drawPicture(Graphics2D g, Rectangle area) {
+        double maxWidth = area.width * 8 / 10.0;
+        double maxHeight = area.height * 55 / 100.0;
+        int imageWidth = Math.max(1, picture.getWidth(canvas));
+        int imageHeight = Math.max(1, picture.getHeight(canvas));
+        double scale = Math.min(maxWidth / imageWidth, maxHeight / imageHeight);
+        int width = (int) Math.round(imageWidth * scale);
+        int height = (int) Math.round(imageHeight * scale);
         int margin = area.height / 20;
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(logo, area.x + (area.width - size) / 2, area.y + margin, size, size, canvas);
-        int used = margin + size;
+        g.drawImage(picture, area.x + (area.width - width) / 2, area.y + margin, width, height, canvas);
+        int used = margin + height;
         return new Rectangle(area.x, area.y + used, area.width, area.height - used);
     }
 
