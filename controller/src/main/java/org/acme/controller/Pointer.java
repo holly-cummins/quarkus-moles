@@ -27,6 +27,15 @@ interface Pointer {
     /** The pointer's x and y, or null if it can't be found just now. */
     double[] where();
 
+    /** Says, the first time only, that the pointer couldn't be found, as the moles will just stay put. */
+    static double[] failed(Throwable e, boolean[] said) {
+        if (!said[0]) {
+            said[0] = true;
+            System.err.println("The moles can't follow the mouse, as finding the pointer failed: " + e);
+        }
+        return null;
+    }
+
     /**
      * The pointer for this machine, or null, having said why, if there's no way to ask: an OS we don't know, or no
      * display to ask.
@@ -61,7 +70,9 @@ interface Pointer {
         private final MethodHandle createEvent;
         private final MethodHandle location;
         private final MethodHandle release;
-        private final Arena arena = Arena.ofShared();
+        private final MemorySegment point = Arena.ofAuto().allocate(POINT);
+        private final SegmentAllocator reuse = (size, alignment) -> point;
+        private final boolean[] said = new boolean[1];
 
         CoreGraphicsPointer() {
             Linker linker = Linker.nativeLinker();
@@ -81,11 +92,11 @@ interface Pointer {
                 if (event.equals(MemorySegment.NULL)) {
                     return null;
                 }
-                MemorySegment point = (MemorySegment) location.invokeExact((SegmentAllocator) arena, event);
+                MemorySegment at = (MemorySegment) location.invokeExact(reuse, event);
                 release.invokeExact(event);
-                return new double[] { point.get(JAVA_DOUBLE, 0), point.get(JAVA_DOUBLE, 8) };
+                return new double[] { at.get(JAVA_DOUBLE, 0), at.get(JAVA_DOUBLE, 8) };
             } catch (Throwable e) {
-                return null;
+                return Pointer.failed(e, said);
             }
         }
     }
@@ -104,6 +115,7 @@ interface Pointer {
         private final MemorySegment display;
         private final long root;
         private final MemorySegment results = Arena.ofAuto().allocate(8 * 8);
+        private final boolean[] said = new boolean[1];
 
         X11Pointer() {
             Linker linker = Linker.nativeLinker();
@@ -134,7 +146,7 @@ interface Pointer {
                 return found == 0 ? null
                         : new double[] { results.get(JAVA_INT, 16), results.get(JAVA_INT, 20) };
             } catch (Throwable e) {
-                return null;
+                return Pointer.failed(e, said);
             }
         }
     }

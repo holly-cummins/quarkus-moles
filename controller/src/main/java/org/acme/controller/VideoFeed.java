@@ -37,6 +37,7 @@ public class VideoFeed {
     private final double motionFps;
     private volatile boolean moving = true;
     private Thread mover;
+    private boolean motionFailed;
     private final Map<ServerWebSocket, Integer> moles = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, byte[]> lastOffset = new ConcurrentHashMap<>();
@@ -133,8 +134,18 @@ public class VideoFeed {
                 }
                 long now = System.nanoTime();
                 if (moving) {
-                    motion.step((now - last) / 1e9);
-                    moles.forEach(this::sendOffset);
+                    try {
+                        motion.step((now - last) / 1e9);
+                        moles.forEach(this::sendOffset);
+                    } catch (RejectedExecutionException e) {
+                        throw e;
+                    } catch (RuntimeException e) {
+                        // Keep going, but say so once, rather than the moles silently never moving
+                        if (!motionFailed) {
+                            motionFailed = true;
+                            System.err.println("Moving the moles failed: " + e);
+                        }
+                    }
                 }
                 last = now;
             }
