@@ -1,7 +1,6 @@
 package org.acme.controller;
 
 import java.util.Map;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
@@ -91,11 +90,7 @@ public class VideoFeed {
     /** A new frame has arrived from the camera. */
     public void frame(byte[] frame) {
         latest = frame;
-        try {
-            moles.forEach((socket, tile) -> send(socket, tile, frame));
-        } catch (RejectedExecutionException e) {
-            // The server is shutting down
-        }
+        moles.forEach((socket, tile) -> send(socket, tile, frame));
     }
 
     private void send(ServerWebSocket socket, Tile tile, byte[] frame) {
@@ -107,14 +102,10 @@ public class VideoFeed {
 
     /** Stops listening and disconnects the moles, which close when they see their video end. */
     public void stop() {
-        try {
-            if (server != null) {
-                server.close();
-            }
-            moles.keySet().forEach(ServerWebSocket::close);
-        } catch (RejectedExecutionException e) {
-            // Already shut down
+        if (server != null) {
+            server.close();
         }
+        moles.keySet().forEach(ServerWebSocket::close);
         moles.clear();
     }
 
