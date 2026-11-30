@@ -55,9 +55,11 @@ public interface GameConfig {
     @WithDefault("true")
     boolean ripple();
 
-    /** What the moles draw with; only AWT moles play the games, the others are for comparing how heavy each is. */
-    @WithDefault("awt")
-    Toolkit toolkit();
+    /**
+     * What the moles draw with; only AWT moles play the games. If unset, the games use AWT and molecam uses FFM, the
+     * lightest mole, where it has been built and runs (see {@link Toolkit#defaultFor}).
+     */
+    Optional<Toolkit> toolkit();
 
     /**
      * In molecam, how many times a second, at most, the moles get new colours; never more than the

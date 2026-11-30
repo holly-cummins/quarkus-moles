@@ -113,11 +113,11 @@ The profile also sets `--borderless` and `--gap 0` (`moles.borderless`, `moles.g
 
 #### Comparing toolkits
 
-On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and back buffer, however little it draws, and hundreds of them have crashed a Mac's GPU. Molecam's colour mode can run moles that draw with something else, with `--toolkit` (or `moles.toolkit`):
+On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and back buffer, however little it draws, and hundreds of them have crashed a Mac's GPU. So molecam runs moles that draw with something else: `ffm` moles by default, on macOS and Linux, where they have been built; otherwise AWT ones, and it says why. Choose with `--toolkit` (or `moles.toolkit`):
 
-- `awt` (the default): the full mole.
+- `awt`: the full mole, and the only one that plays the games, so they always use it.
 - `swt`: an SWT window, which AppKit (macOS) or GTK (Linux) fills with its background colour.
-- `ffm`: no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
+- `ffm` (molecam's default): no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
 
 These moles show molecam's colours and nothing else: no times, no clicks, no other games. Build them with the rest (`./mvnw package -Dnative`), or on their own with `./mvnw package -pl mole-swt,mole-ffm -am -Dnative`. JVM ones on macOS need the process's first thread, and the controller starts them with `-XstartOnFirstThread`.
 

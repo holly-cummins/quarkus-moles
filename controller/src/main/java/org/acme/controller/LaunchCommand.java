@@ -60,8 +60,8 @@ public class LaunchCommand implements Runnable {
 
     @Option(names = "--toolkit",
             description = "What the moles draw their windows with: ${COMPLETION-CANDIDATES}. Only AWT moles play the "
-                    + "games; the others show molecam's colours and nothing else, for comparing how heavy each is "
-                    + "(default: moles.toolkit, AWT)")
+                    + "games; the others show molecam's colours and nothing else (default: moles.toolkit, or AWT "
+                    + "for the games and FFM, the lightest, for molecam)")
     Toolkit toolkit;
 
     @Option(names = "--borderless", description = "Remove window decorations, so tiles sit flush "
@@ -106,7 +106,15 @@ public class LaunchCommand implements Runnable {
         boolean feeds = game.showsVideo() || wobble || pointer != null;
         MoleLauncher launcher;
         try {
-            launcher = new MoleLauncher(toolkit != null ? toolkit : config.toolkit(), mode, borderless,
+            Toolkit chosen = toolkit != null ? toolkit : config.toolkit().orElse(null);
+            if (chosen == null) {
+                Toolkit.Choice choice = Toolkit.defaultFor(game.showsVideo(), mode);
+                chosen = choice.toolkit();
+                if (choice.why() != null) {
+                    System.out.println("Using AWT moles, the heaviest, because " + choice.why());
+                }
+            }
+            launcher = new MoleLauncher(chosen, mode, borderless,
                     feeds ? config.videoPort() : -1, game.showsVideo(), smallRyeConfig.getProfiles());
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());

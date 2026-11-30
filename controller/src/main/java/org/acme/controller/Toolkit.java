@@ -1,6 +1,8 @@
 package org.acme.controller;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 /**
  * What a mole draws its window with. AWT is the full mole, for every game. The others are cut-down moles for
@@ -37,6 +39,40 @@ public enum Toolkit {
 
     String module() {
         return module;
+    }
+
+    /**
+     * The toolkit to use when none is chosen: AWT for the games, which only AWT moles can play, and FFM for molecam,
+     * whose moles cost a fraction of an AWT one (an AWT mole on macOS sets up its own Metal pipeline), so many more
+     * fit. Molecam falls back to AWT where there is no FFM mole to run: on systems other than macOS and Linux, if it
+     * hasn't been built, and for Leyden, which only AWT moles have.
+     *
+     * @return the toolkit, and why molecam isn't using FFM, or null if it is or the game needs AWT anyway
+     */
+    static Choice defaultFor(boolean video, MoleLauncher.Mode mode) {
+        if (!video) {
+            return new Choice(AWT, null);
+        }
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (!os.contains("mac") && !os.contains("linux")) {
+            return new Choice(AWT, "FFM moles only run on macOS and Linux");
+        }
+        boolean built = switch (mode) {
+            case AUTO -> Files.isExecutable(FFM.nativeExecutable()) || Files.exists(FFM.jar());
+            case NATIVE -> Files.isExecutable(FFM.nativeExecutable());
+            case JVM -> Files.exists(FFM.jar());
+            case LEYDEN -> false;
+        };
+        if (!built) {
+            return new Choice(AWT, mode == MoleLauncher.Mode.LEYDEN ? "only AWT moles have a Leyden build"
+                    : "no FFM mole has been built (./mvnw package -pl mole-ffm -am"
+                            + (mode == MoleLauncher.Mode.JVM ? "" : " -Dnative") + ")");
+        }
+        return new Choice(FFM, null);
+    }
+
+    /** A default toolkit, and why it isn't the lighter one, if there's anything to say. */
+    record Choice(Toolkit toolkit, String why) {
     }
 
     /** Whether the mole can only show molecam's colours. */
