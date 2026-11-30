@@ -22,7 +22,7 @@ There are also two cut-down moles for comparing how heavy each way of making a w
 ```
 ./mvnw package                 # JVM build of both
 ./mvnw package -Dnative        # native build of both
-./mvnw package -Dnative -pl mole   # native mole only (the controller can stay on the JVM)
+./mvnw package -Dnative -pl mole -am   # native mole only (the controller can stay on the JVM)
 ```
 
 The controller's `measure` command measures what a mole costs this machine, for each toolkit (AWT, SWT, FFM) and mode (native, JVM, Leyden) that has been built: it starts 8 moles, plays them molecam's colours for a few seconds, as a camera would, and sees how much less memory the system has while they paint, which counts the window server and GPU memory a mole's own figures leave out (on a Mac that is most of it). Three rounds, keeping the median; a round where a mole never paints is tried again. Each result goes to `<module>/target/mole-footprint-<mode>.properties`, and molecam's default count uses the one for the toolkit and mode being launched, as long as it's newer than the build. If there isn't one, launch measures it first (about 20 seconds), and says so; it only falls back to an estimate when it can't measure. To measure ahead of time, run it from the repository root after building:
@@ -62,7 +62,7 @@ In every game, the moles run away from the mouse pointer, and the push spreads t
 Leyden mode runs JVM moles with a JDK AOT cache ([JEP 483](https://openjdk.org/jeps/483) and successors, JDK 25), which Quarkus builds by recording a training run of the app. Build the mole with the `leyden` profile:
 
 ```
-./mvnw verify -pl mole -Dleyden
+./mvnw verify -pl mole -am -Dleyden
 ```
 
 This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM records what the mole does: the `training` profile makes it a target that makes its entrance and then clicks itself, so the recording covers a whole mole's life. Quarkus then writes the cache to `mole/target/quarkus-app/app.aot`. The training run opens a window, so it needs a display (on a headless Linux box, use `xvfb-run`).

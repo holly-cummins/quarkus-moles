@@ -25,7 +25,7 @@ public class MoleLauncher {
         NATIVE,
         JVM,
         /**
-         * On the JVM, with the AOT cache from a Leyden build of the mole ({@code ./mvnw verify -pl mole -Dleyden}). The
+         * On the JVM, with the AOT cache from a Leyden build of the mole ({@code ./mvnw verify -pl mole -am -Dleyden}). The
          * cache only works with the exact JDK that built it, so run the controller on that JDK.
          */
         LEYDEN
@@ -243,7 +243,7 @@ public class MoleLauncher {
             throw new IllegalStateException("No " + needed + " for " + mode + " " + toolkit + " moles; build it with "
                     + "./mvnw " + switch (mode) {
                         case NATIVE -> "package " + modules + " -Dnative";
-                        case LEYDEN -> "verify -pl mole -Dleyden (the training run needs a display)";
+                        case LEYDEN -> "verify -pl mole -am -Dleyden (the training run needs a display)";
                         default -> "package " + modules;
                     });
         }
