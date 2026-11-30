@@ -62,6 +62,21 @@ public class Camera {
         return Math.multiplyExact(Math.multiplyExact(width, height), 3);
     }
 
+    /** How to install ffmpeg on this OS. */
+    static String installHint() {
+        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        if (os.contains("mac")) {
+            return "Install it with 'brew install ffmpeg', and make sure it is on the PATH.";
+        }
+        if (os.contains("win")) {
+            return "Install it with 'winget install ffmpeg' (or 'choco install ffmpeg'), then open a new terminal "
+                    + "so it is on the PATH.";
+        }
+        return "Install it with your package manager, such as 'sudo apt install ffmpeg' (Debian, Ubuntu), "
+                + "'sudo dnf install ffmpeg-free' (Fedora) or 'sudo pacman -S ffmpeg' (Arch), and make sure it is "
+                + "on the PATH.";
+    }
+
     /** The ffmpeg command line. */
     public List<String> command() {
         List<String> command = new ArrayList<>(List.of("ffmpeg", "-nostdin", "-loglevel", "error"));
@@ -89,8 +104,8 @@ public class Camera {
         try {
             ffmpeg = new ProcessBuilder(command()).redirectError(ProcessBuilder.Redirect.INHERIT).start();
         } catch (IOException e) {
-            throw new IOException("Could not start ffmpeg, which molecam needs to read the webcam (is it installed "
-                    + "and on the PATH?): " + e.getMessage(), e);
+            throw new IOException("Could not start ffmpeg, which molecam needs to read the webcam. " + installHint()
+                    + " (" + e.getMessage() + ")", e);
         }
         Process process = ffmpeg;
         Thread.ofVirtual().name("camera-frames").start(() -> {
