@@ -56,6 +56,13 @@ public interface GameConfig {
     @WithDefault("awt")
     Toolkit toolkit();
 
+    /**
+     * In molecam's colour mode, how many times a second, at most, the moles get new colours; never more than the
+     * camera's frame rate. {@code --fps} overrides it. The default depends on the toolkit: 10 for AWT, whose moles
+     * load the GPU, and the camera's rate for the others.
+     */
+    Optional<Integer> colourFps();
+
     /** The webcam, for the {@code molecam} profile. */
     CameraConfig camera();
 
@@ -70,8 +77,11 @@ public interface GameConfig {
         /** Extra ffmpeg input options, such as {@code -framerate 30 -pixel_format uyvy422} for some Mac cameras. */
         Optional<String> inputOptions();
 
-        @WithDefault("15")
-        int fps();
+        /**
+         * The camera's frame rate; {@code --fps} overrides it. The default depends on the toolkit: 15 for AWT, 30 for
+         * the others. If the camera can't do it, the controller picks a rate it can.
+         */
+        Optional<Integer> fps();
 
         /** Flip the picture, like a mirror, so people see themselves as they expect to. */
         @WithDefault("true")

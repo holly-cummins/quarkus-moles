@@ -79,6 +79,12 @@ public class LaunchCommand implements Runnable {
                     + "of the picture itself (default: moles.video-mode, colour)")
     VideoMode videoMode;
 
+    @Option(names = "--fps",
+            description = "For molecam: the camera's frame rate, and in colour mode how many times a second the moles "
+                    + "get new colours (default: moles.camera.fps and moles.colour-fps, which depend on the toolkit: "
+                    + "15 and 10 for AWT, 30 for the others)")
+    Integer fps;
+
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
 
@@ -101,6 +107,13 @@ public class LaunchCommand implements Runnable {
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
+        int cameraFps = fps != null ? fps : config.camera().fps().orElse(launcher.toolkit().defaultCameraFps());
+        // Never faster than the camera: there would be nothing new to send
+        int colourFps = Math.min(cameraFps,
+                fps != null ? fps : config.colourFps().orElse(launcher.toolkit().defaultColourFps()));
+        if (cameraFps <= 0 || colourFps <= 0) {
+            throw new ParameterException(spec.commandLine(), "Frame rates must be more than 0");
+        }
         try {
             int slots = count != null ? count : config.count().orElseGet(() -> colours
                     ? manyMoles(launcher, aspectRatio)
@@ -109,7 +122,7 @@ public class LaunchCommand implements Runnable {
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);
-                Camera.Settings settings = Camera.Settings.resolve(config.camera(), this.camera);
+                Camera.Settings settings = Camera.Settings.resolve(config.camera(), this.camera, cameraFps);
                 camera = colours ? Camera.shrunk(settings, grid.columns(), grid.rows(), size[0], size[1])
                         : new Camera(settings, size[0], size[1]);
             }
@@ -136,7 +149,11 @@ public class LaunchCommand implements Runnable {
         }
 
         VideoFeed feed = camera == null ? null
-                : colours ? VideoFeed.colours(grid) : new VideoFeed(grid, camera.width());
+                : colours ? VideoFeed.colours(grid, colourFps) : new VideoFeed(grid, camera.width());
+        if (camera != null) {
+            System.out.printf("Camera at %d fps%s%n", cameraFps,
+                    colours ? ", colours to the moles at up to " + colourFps + " fps" : "");
+        }
         Fleet fleet = new Fleet(board, launcher, game,
                 config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));
         Spawner spawner = new Spawner(fleet, () -> gameOver(fleet));

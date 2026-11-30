@@ -23,11 +23,12 @@ import io.vertx.core.http.ServerWebSocketHandshake;
 public class VideoFeed {
 
     static final String PATH = "/video/";
-    /** In colour mode, colours go out at most ten times a second. */
-    static final long MIN_COLOUR_INTERVAL_NANOS = 100_000_000L;
+    /** In colour mode, by default, colours go out at most ten times a second. */
+    static final int DEFAULT_COLOUR_FPS = 10;
     /** In colour mode, a change of this many levels or fewer in every channel is not repainted. */
     static final int COLOUR_TOLERANCE = 6;
 
+    private final long minColourIntervalNanos;
     private final int left;
     private final int top;
     private final int frameWidth;
@@ -51,24 +52,38 @@ public class VideoFeed {
         this.frameWidth = frameWidth;
         this.columns = grid.columns();
         this.colours = false;
+        this.minColourIntervalNanos = 0;
         grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
     }
 
-    private VideoFeed(Grid grid) {
+    private VideoFeed(Grid grid, double maxFps) {
         this.left = grid.left();
         this.top = grid.top();
         this.frameWidth = grid.columns();
         this.columns = grid.columns();
         this.colours = true;
+        this.minColourIntervalNanos = (long) (1e9 / maxFps);
         grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
     }
 
     /**
      * A feed of colours rather than pictures: the frames are one pixel for each mole, row by row, and each mole gets
-     * its own pixel, three bytes.
+     * its own pixel, three bytes. Colours go out at most {@value #DEFAULT_COLOUR_FPS} times a second.
      */
     public static VideoFeed colours(Grid grid) {
-        return new VideoFeed(grid);
+        return colours(grid, DEFAULT_COLOUR_FPS);
+    }
+
+    /**
+     * @param maxFps how many times a second, at most, the moles get new colours. Each one means a repaint in every mole
+     *               whose colour has changed, which for hundreds of AWT moles is a lot of work for the window system
+     *               and the GPU.
+     */
+    public static VideoFeed colours(Grid grid, double maxFps) {
+        if (maxFps <= 0) {
+            throw new IllegalArgumentException("The colour frame rate must be more than 0, not " + maxFps);
+        }
+        return new VideoFeed(grid, maxFps);
     }
 
     /** The width and height of the video that covers the grid: the tiles and the gaps between them. */
@@ -147,7 +162,7 @@ public class VideoFeed {
         if (colours) {
             // Hundreds of windows repainting at the camera's frame rate is a lot for the window system and the GPU
             long now = System.nanoTime();
-            if (lastBroadcast != 0 && now - lastBroadcast < MIN_COLOUR_INTERVAL_NANOS) {
+            if (lastBroadcast != 0 && now - lastBroadcast < minColourIntervalNanos) {
                 return;
             }
             lastBroadcast = now;

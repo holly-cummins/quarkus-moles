@@ -16,6 +16,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -41,8 +42,12 @@ import java.util.stream.Collectors;
  * moles always do.
  * <li>{@code +outline}: FFM moles get a thin dark line just inside their edge.
  * <li>{@code +gapN}: N pixels between tiles, for any toolkit, such as {@code ffm+gap1}.
+ * <li>{@code +fpsN}: the camera, and the colours sent to the moles, at N frames a second, for any toolkit, such as
+ * {@code ffm+fps30}. Without it, the controller's default for the toolkit: 15 and 10 for AWT, 30 for the others.
  * </ul>
- * For example {@code --toolkits ffm,ffm+shadow,ffm+gap1,ffm+shadow+gap1,ffm+outline}.
+ * For example {@code --toolkits ffm,ffm+shadow,ffm+gap1,ffm+shadow+gap1,ffm+outline}, or
+ * {@code --toolkits ffm+fps10,ffm+fps15,ffm+fps30}. The test picture runs at 30 frames a second, so more than that
+ * sends nothing new.
  * <p>
  * Each run starts the controller with the molecam profile and ffmpeg's test picture instead of the webcam, waits until
  * every mole is up, then samples once a second while the video plays: the system's available memory, the window
@@ -54,6 +59,8 @@ public class CompareToolkits {
 
     private static final Path CONTROLLER = Path.of("controller/target/quarkus-app/quarkus-run.jar");
     private static final Pattern UP = Pattern.compile("(\\d+) .*moles up in ([\\d.]+) ms");
+    /** The controller says how often the moles get new colours. */
+    private static final Pattern FPS = Pattern.compile("colours to the moles at up to (\\d+) fps");
     /** Stop a run if the system has less than this share of its memory available. */
     private static final double MIN_AVAILABLE_SHARE = 0.15;
     private static final int SAFE_COUNT = 100;
@@ -77,11 +84,11 @@ public class CompareToolkits {
                 throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swt or ffm");
             }
             for (String variant : List.of(parts).subList(1, parts.length)) {
-                if (!variant.equals("shadow") && !variant.equals("outline") && !variant.matches("gap\\d+")) {
+                if (!variant.equals("shadow") && !variant.equals("outline") && !variant.matches("(gap|fps)\\d+")) {
                     throw new IllegalArgumentException("Unknown variant +" + variant
-                            + "; use +shadow, +outline or +gapN, such as +gap1");
+                            + "; use +shadow, +outline, +gapN or +fpsN, such as +gap1 or +fps30");
                 }
-                if (!parts[0].equals("ffm") && !variant.startsWith("gap")) {
+                if (!parts[0].equals("ffm") && !variant.matches("(gap|fps)\\d+")) {
                     throw new IllegalArgumentException("+" + variant + " is only for FFM moles");
                 }
             }
@@ -158,8 +165,9 @@ public class CompareToolkits {
     record Sample(long available, long serverRss, long gpuMemory, int gpuUtilisation, long molesRss, int moles) {
     }
 
-    record Result(String toolkit, int moles, double upMillis, String stopped, Sample before, List<Sample> samples,
-            double serverCpu, double molesCpu, OptionalLong footprint, String server) {
+    /** @param fps how many times a second, at most, the moles got new colours, as the controller said */
+    record Result(String toolkit, String fps, int moles, double upMillis, String stopped, Sample before,
+            List<Sample> samples, double serverCpu, double molesCpu, OptionalLong footprint, String server) {
 
         long availableDropPerMole() {
             return moles == 0 ? 0 : (before.available - median(samples, Sample::available)) / moles;
@@ -188,9 +196,9 @@ public class CompareToolkits {
 
         String summary() {
             return String.format(
-                    "%s: %d moles up in %s; available memory down %s per mole (peak %s); mole RSS %s each; "
+                    "%s at %s fps: %d moles up in %s; available memory down %s per mole (peak %s); mole RSS %s each; "
                             + "%s %s, CPU %.0f%%; moles' CPU %.0f%% in all; GPU memory %s, busy %s%s",
-                    toolkit, moles, upMillis < 0 ? "(never)" : String.format("%.0f ms", upMillis),
+                    toolkit, fps, moles, upMillis < 0 ? "(never)" : String.format("%.0f ms", upMillis),
                     mb(availableDropPerMole()), mb(peakDropPerMole()), mb(moleRss()), server, growth(serverGrowth()),
                     serverCpu, molesCpu, before.gpuMemory < 0 ? "n/a" : growth(gpuGrowth()),
                     gpuUtilisation() < 0 ? "n/a" : String.format("%.0f%%", gpuUtilisation()),
@@ -206,14 +214,17 @@ public class CompareToolkits {
         List<String> command = new ArrayList<>(List.of(javaExecutable(), "-Dquarkus.profile=molecam", "-jar",
                 CONTROLLER.toString(), "launch", "--mode", mode, "--toolkit", variants.getFirst(), "-n",
                 Integer.toString(count), "--screen-width", screenWidth, "--screen-height", screenHeight));
-        variants.stream().filter(v -> v.startsWith("gap")).forEach(v -> {
-            command.add("--gap");
-            command.add(v.substring("gap".length()));
-        });
+        for (String option : List.of("gap", "fps")) {
+            variants.stream().filter(v -> v.matches(option + "\\d+")).forEach(v -> {
+                command.add("--" + option);
+                command.add(v.substring(option.length()));
+            });
+        }
         ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
-        // ffmpeg's moving test picture stands in for the webcam, at the camera's frame rate
+        // ffmpeg's moving test picture stands in for the webcam, at a webcam's 30 frames a second; the controller
+        // takes the frames it wants from that
         builder.environment().put("MOLES_CAMERA_FORMAT", "lavfi");
-        builder.environment().put("MOLES_CAMERA_DEVICE", "testsrc2=size=640x480:rate=15");
+        builder.environment().put("MOLES_CAMERA_DEVICE", "testsrc2=size=640x480:rate=30");
         builder.environment().put("MOLES_CAMERA_INPUT_OPTIONS", "-re");
         // The moles inherit the controller's environment, and read MOLE_* variables as their mole.* settings
         for (String setting : List.of("shadow", "outline")) {
@@ -226,11 +237,17 @@ public class CompareToolkits {
         }
         Process controller = builder.start();
         CompletableFuture<double[]> up = new CompletableFuture<>();
+        AtomicReference<String> fps = new AtomicReference<>("?");
         Thread.ofPlatform().daemon().start(() -> {
             try (BufferedReader output = controller.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
-                    if (line.startsWith("MOLECAM") || line.contains("Exception") || line.contains("rror")) {
+                    if (line.startsWith("MOLECAM") || line.startsWith("Camera at") || line.contains("Exception")
+                            || line.contains("rror")) {
                         System.out.println("  | " + line);
+                    }
+                    Matcher rate = FPS.matcher(line);
+                    if (rate.find()) {
+                        fps.set(rate.group(1));
                     }
                     Matcher m = UP.matcher(line);
                     if (m.find()) {
@@ -285,7 +302,7 @@ public class CompareToolkits {
         if (samples.isEmpty()) {
             samples.add(sample(List.of()));
         }
-        return new Result(toolkit, (int) upResult[0], upResult[1], stopped, before, samples, serverCpu, molesCpu,
+        return new Result(toolkit, fps.get(), (int) upResult[0], upResult[1], stopped, before, samples, serverCpu, molesCpu,
                 footprint, windowServer().map(p -> p.info().command().map(c -> Path.of(c).getFileName().toString())
                         .orElse("window server")).orElse("window server"));
     }
@@ -502,13 +519,14 @@ public class CompareToolkits {
                 + " with %.0f GB, %s%n%n", count, mode, seconds, System.getProperty("os.name"),
                 System.getProperty("os.arch"), total / 1e9, LocalDateTime.now().format(
                         DateTimeFormatter.ISO_LOCAL_DATE_TIME).substring(0, 16)));
-        report.append("| Toolkit | Moles up | Up in | Memory per mole (system) | Peak per mole | Mole RSS | "
+        report.append("| Toolkit | Colour fps | Moles up | Up in | Memory per mole (system) | Peak per mole | Mole RSS | "
                 + "Mole footprint | Window server memory | Window server CPU | Moles' CPU | GPU memory | GPU busy | "
                 + "Notes |\n");
-        report.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        report.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (Result r : results) {
-            report.append(String.format("| %s | %d | %s | %s | %s | %s | %s | %s | %.0f%% | %.0f%% | %s | %s | %s |%n",
-                    r.toolkit.toUpperCase(Locale.ROOT), r.moles,
+            report.append(String.format(
+                    "| %s | %s | %d | %s | %s | %s | %s | %s | %s | %.0f%% | %.0f%% | %s | %s | %s |%n",
+                    r.toolkit.toUpperCase(Locale.ROOT), r.fps, r.moles,
                     r.upMillis < 0 ? "—" : String.format("%.0f ms", r.upMillis), mb(r.availableDropPerMole()),
                     mb(r.peakDropPerMole()), mb(r.moleRss()),
                     r.footprint.isPresent() ? mb(r.footprint.getAsLong()) : "n/a", growth(r.serverGrowth()),

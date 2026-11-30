@@ -61,6 +61,19 @@ class MolecamCommandTest {
         assertTrue(moles.stream().allMatch(line -> line.startsWith("mole-ffm/target/mole-ffm-1.0.0-SNAPSHOT-runner ")),
                 moles.getFirst());
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-colour=true")));
+        // They hardly touch the GPU, so the camera runs faster than for AWT moles
+        assertTrue(ffmpeg(result).contains(",fps=30,"), ffmpeg(result));
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--fps", "24", "--camera", "/dev/video7",
+            "-n", "4" })
+    void theFrameRateCanBeChosen(LaunchResult result) {
+        assertTrue(ffmpeg(result).contains(",fps=24,"), ffmpeg(result));
+    }
+
+    private static String ffmpeg(LaunchResult result) {
+        return result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst().orElseThrow();
     }
 
     @Test

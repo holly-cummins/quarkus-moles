@@ -51,4 +51,17 @@ public enum Toolkit {
     boolean needsFirstThreadOnMac() {
         return this != AWT;
     }
+
+    /**
+     * How fast the camera runs by default. AWT moles get 15 frames a second: hundreds of them repainting fill a Mac's
+     * GPU. The others hardly touch the GPU, so they get 30, which is what most cameras do.
+     */
+    int defaultCameraFps() {
+        return this == AWT ? 15 : 30;
+    }
+
+    /** How many times a second, at most, molecam's colours go out by default; as fast as the camera for all but AWT. */
+    int defaultColourFps() {
+        return this == AWT ? VideoFeed.DEFAULT_COLOUR_FPS : defaultCameraFps();
+    }
 }

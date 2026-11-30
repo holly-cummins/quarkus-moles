@@ -25,8 +25,12 @@ public class Camera {
     /** The camera's settings, from the {@code moles.camera.*} configuration. */
     public record Settings(String format, String device, String inputOptions, int fps, boolean mirror) {
 
-        /** The settings for this machine, with any the user has configured taking priority. */
-        static Settings resolve(GameConfig.CameraConfig config, String deviceOverride) {
+        /**
+         * The settings for this machine, with any the user has configured taking priority.
+         *
+         * @param fps the frame rate, already worked out from the configuration and the toolkit
+         */
+        static Settings resolve(GameConfig.CameraConfig config, String deviceOverride, int fps) {
             String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             String defaultFormat = os.contains("mac") ? "avfoundation" : os.contains("win") ? "dshow" : "v4l2";
             String defaultDevice = os.contains("mac") ? "0" : os.contains("win") ? null : "/dev/video0";
@@ -36,7 +40,7 @@ public class Camera {
                 throw new IllegalArgumentException(
                         "Say which camera to use with --camera, or moles.camera.device (for dshow, such as video=\"Integrated Camera\")");
             }
-            return new Settings(format, device, config.inputOptions().orElse(""), config.fps(), config.mirror());
+            return new Settings(format, device, config.inputOptions().orElse(""), fps, config.mirror());
         }
     }
 
