@@ -66,6 +66,12 @@ public class LaunchCommand implements Runnable {
                     + "macOS (default: moles.camera.device)")
     String camera;
 
+    @Option(names = "--video-mode", paramLabel = "MODE",
+            description = "For molecam, what each mole shows: ${COMPLETION-CANDIDATES}. colour is the average colour "
+                    + "of the part of the picture behind the mole, so there can be a lot of moles; video is that part "
+                    + "of the picture itself (default: moles.video-mode, colour)")
+    VideoMode videoMode;
+
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
 
@@ -80,17 +86,25 @@ public class LaunchCommand implements Runnable {
         Grid grid;
         Board board;
         Camera camera = null;
+        boolean colours = game.showsVideo() && (videoMode != null ? videoMode : config.videoMode()) == VideoMode.COLOUR;
+        MoleLauncher launcher = new MoleLauncher(mode, borderless, game.showsVideo() ? config.videoPort() : -1, colours,
+                smallRyeConfig.getProfiles());
         try {
-            grid = Grid.fit(count != null ? count : config.count(), screenWidth, screenHeight, aspectRatio,
-                    gap != null ? gap : config.gap());
+            int slots = count != null ? count : config.count().orElseGet(() -> colours
+                    ? Capacity.manyMoles(Capacity.physicalMemory(), launcher.mode() == MoleLauncher.Mode.NATIVE,
+                            screenWidth, screenHeight, aspectRatio)
+                    : game.showsVideo() ? 16 : 12);
+            grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);
-                camera = new Camera(Camera.Settings.resolve(config.camera(), this.camera), size[0], size[1]);
-            }        } catch (IllegalArgumentException e) {
+                Camera.Settings settings = Camera.Settings.resolve(config.camera(), this.camera);
+                camera = colours ? Camera.shrunk(settings, grid.columns(), grid.rows(), size[0], size[1])
+                        : new Camera(settings, size[0], size[1]);
+            }
+        } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
-        MoleLauncher launcher = new MoleLauncher(mode, borderless, game.showsVideo() ? config.videoPort() : -1, smallRyeConfig.getProfiles());
         if (!dryRun) {
             try {
                 launcher.checkBuilt();
@@ -110,7 +124,8 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        VideoFeed feed = camera == null ? null : new VideoFeed(grid, camera.width());
+        VideoFeed feed = camera == null ? null
+                : colours ? VideoFeed.colours(grid) : new VideoFeed(grid, camera.width());
         Fleet fleet = new Fleet(board, launcher, game);
         Spawner spawner = new Spawner(fleet, () -> gameOver(fleet));
         Camera webcam = camera;

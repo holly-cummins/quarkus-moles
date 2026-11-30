@@ -61,6 +61,7 @@ public class MoleLauncher {
     private final Mode mode;
     private final boolean borderless;
     private final int videoPort;
+    private final boolean colours;
     private final List<String> profiles;
 
     /**
@@ -69,9 +70,15 @@ public class MoleLauncher {
      *                 the moles can have settings for the game too, such as {@code %apocalypse.mole...}.
      */
     public MoleLauncher(Mode mode, boolean borderless, int videoPort, List<String> profiles) {
+        this(mode, borderless, videoPort, false, profiles);
+    }
+
+    /** @param colours whether the moles show a single colour from the video, rather than a part of the picture */
+    public MoleLauncher(Mode mode, boolean borderless, int videoPort, boolean colours, List<String> profiles) {
         this.mode = resolve(mode);
         this.borderless = borderless;
         this.videoPort = videoPort;
+        this.colours = colours;
         this.profiles = profiles.stream().filter(profile -> !BUILT_IN_PROFILES.contains(profile)).toList();
     }
 
@@ -94,6 +101,7 @@ public class MoleLauncher {
         properties.put("mole.spawned-at", spawnedAtMicros);
         if (videoPort >= 0) {
             properties.put("mole.video-url", VideoFeed.url(videoPort, tile.id()));
+            properties.put("mole.video-colour", colours);
         }
         return command(properties);
     }

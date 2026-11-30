@@ -128,6 +128,10 @@ public class MoleWindow {
     @ConfigProperty(name = "mole.video-url")
     Optional<String> videoUrl;
 
+    /** With {@code video-url}: each message is a single pixel, three bytes, and the whole mole is that colour. */
+    @ConfigProperty(name = "mole.video-colour", defaultValue = "false")
+    boolean videoColour;
+
     @Inject
     EntranceConfig entranceConfig;
 
@@ -209,7 +213,7 @@ public class MoleWindow {
             });
         }
         if (videoUrl.isPresent()) {
-            videoFrame = new VideoFrame(width, height);
+            videoFrame = videoColour ? new VideoFrame(1, 1) : new VideoFrame(width, height);
         }
         frame.setVisible(true);
         if (videoUrl.isPresent()) {

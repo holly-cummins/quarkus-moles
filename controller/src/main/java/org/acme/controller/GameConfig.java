@@ -16,9 +16,11 @@ public interface GameConfig {
     @WithDefault("whack-a-mole")
     Game game();
 
-    /** Roughly how many slots the grid should have; {@code --count} overrides it. */
-    @WithDefault("12")
-    int count();
+    /**
+     * Roughly how many slots the grid should have; {@code --count} overrides it. Without it, the game's default
+     * applies: 12 for whack-a-mole, and for molecam as many as the machine can take (colour) or 16 (video).
+     */
+    Optional<Integer> count();
 
     /** Percentage of slots to leave empty at the start; {@code --sparseness} overrides it. */
     @WithDefault("0")
@@ -39,6 +41,10 @@ public interface GameConfig {
     /** The port the controller serves molecam's video on, for the moles to connect to. Only this machine can connect. */
     @WithDefault("8765")
     int videoPort();
+
+    /** What molecam's moles show: one colour each, or their part of the picture. */
+    @WithDefault("colour")
+    VideoMode videoMode();
 
     /** The webcam, for the {@code molecam} profile. */
     CameraConfig camera();

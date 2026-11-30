@@ -43,6 +43,9 @@ public class Camera {
     private final Settings settings;
     private final int width;
     private final int height;
+    /** The size of the picture the output is a shrunk copy of, or 0 if the output is the picture itself. */
+    private int coverWidth;
+    private int coverHeight;
     private volatile Process ffmpeg;
     private volatile boolean stopped;
 
@@ -54,6 +57,20 @@ public class Camera {
         this.settings = settings;
         this.width = width;
         this.height = height;
+    }
+
+    /**
+     * A camera whose frames are a shrunk copy of a picture {@code coverWidth} x {@code coverHeight} in size, each pixel
+     * the average of the part of the picture it stands for. The picture is cropped to the shape of the area, not
+     * squashed.
+     *
+     * @param width,height the size of the frames to produce, in pixels: one for each thing that shows a colour
+     */
+    public static Camera shrunk(Settings settings, int width, int height, int coverWidth, int coverHeight) {
+        Camera camera = new Camera(settings, width, height);
+        camera.coverWidth = coverWidth;
+        camera.coverHeight = coverHeight;
+        return camera;
     }
 
     public int width() {
@@ -101,8 +118,12 @@ public class Camera {
         command.add("-i");
         command.add(settings.device());
         // Scale up until the picture covers the whole area, then crop what hangs over the edges
-        String filters = (settings.mirror() ? "hflip," : "") + "fps=" + settings.fps() + ",scale=" + width + ":" + height
-                + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height;
+        String filters = (settings.mirror() ? "hflip," : "") + "fps=" + settings.fps() + (coverWidth > 0
+                // Crop to the shape of the area, then let the scaler average each patch into a pixel
+                ? ",crop='min(iw,ih*" + coverWidth + "/" + coverHeight + ")':'min(ih,iw*" + coverHeight + "/"
+                        + coverWidth + ")',scale=" + width + ":" + height + ":flags=area"
+                : ",scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":"
+                        + height);
         command.addAll(List.of("-an", "-vf", filters, "-f", "rawvideo", "-pix_fmt", "bgr24", "-"));
         return command;
     }

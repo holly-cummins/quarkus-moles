@@ -90,4 +90,32 @@ class VideoFeedTest {
             vertx.close();
         }
     }
+
+    @Test
+    void aColourFeedGivesEachMoleOnePixel() throws Exception {
+        Vertx vertx = Vertx.vertx();
+        VideoFeed feed = VideoFeed.colours(new Grid(2, 2, 10, 10, 0, 0, 0));
+        try {
+            int port = feed.listen(vertx, 0);
+            CompletableFuture<byte[]> received = new CompletableFuture<>();
+            HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(URI.create(VideoFeed.url(port, 3)),
+                    new WebSocket.Listener() {
+                        @Override
+                        public CompletionStage<?> onBinary(WebSocket ws, ByteBuffer data, boolean last) {
+                            byte[] bytes = new byte[data.remaining()];
+                            data.get(bytes);
+                            received.complete(bytes);
+                            ws.request(1);
+                            return null;
+                        }
+                    }).get(5, TimeUnit.SECONDS);
+            Thread.sleep(300);
+            // A 2x2 picture, one pixel per mole; mole 3 is the bottom right
+            feed.frame(new byte[] { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 5, 6 });
+            assertArrayEquals(new byte[] { 4, 5, 6 }, received.get(5, TimeUnit.SECONDS));
+        } finally {
+            feed.stop();
+            vertx.close();
+        }
+    }
 }

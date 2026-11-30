@@ -1,5 +1,6 @@
 package org.acme.controller;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,6 +29,9 @@ public class VideoFeed {
     private final int frameWidth;
     private final Map<Integer, Tile> tiles = new ConcurrentHashMap<>();
     private final Map<ServerWebSocket, Tile> moles = new ConcurrentHashMap<>();
+    private final int columns;
+    private final boolean colours;
+    private final Map<ServerWebSocket, byte[]> lastSent = new ConcurrentHashMap<>();
     private volatile byte[] latest;
     private HttpServer server;
 
@@ -39,7 +43,26 @@ public class VideoFeed {
         this.left = grid.left();
         this.top = grid.top();
         this.frameWidth = frameWidth;
+        this.columns = grid.columns();
+        this.colours = false;
         grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
+    }
+
+    private VideoFeed(Grid grid) {
+        this.left = grid.left();
+        this.top = grid.top();
+        this.frameWidth = grid.columns();
+        this.columns = grid.columns();
+        this.colours = true;
+        grid.tiles().forEach(tile -> tiles.put(tile.id(), tile));
+    }
+
+    /**
+     * A feed of colours rather than pictures: the frames are one pixel for each mole, row by row, and each mole gets
+     * its own pixel, three bytes.
+     */
+    public static VideoFeed colours(Grid grid) {
+        return new VideoFeed(grid);
     }
 
     /** The width and height of the video that covers the grid: the tiles and the gaps between them. */
@@ -78,8 +101,8 @@ public class VideoFeed {
         Tile moleTile = tile;
         handshake.accept().onSuccess(socket -> {
             moles.put(socket, moleTile);
-            socket.closeHandler(v -> moles.remove(socket));
-            socket.exceptionHandler(e -> moles.remove(socket));
+            socket.closeHandler(v -> forget(socket));
+            socket.exceptionHandler(e -> forget(socket));
             // A late mole needn't wait for the next frame from the camera
             byte[] frame = latest;
             if (frame != null) {
@@ -98,8 +121,22 @@ public class VideoFeed {
         }
     }
 
+    private void forget(ServerWebSocket socket) {
+        moles.remove(socket);
+        lastSent.remove(socket);
+    }
+
     private void send(ServerWebSocket socket, Tile tile, byte[] frame) {
-        if (!socket.isClosed() && !socket.writeQueueFull()) {
+        if (socket.isClosed() || socket.writeQueueFull()) {
+            return;
+        }
+        if (colours) {
+            byte[] colour = crop(frame, frameWidth, tile.id() % columns, tile.id() / columns, 1, 1);
+            // A mole whose colour hasn't changed has nothing new to paint
+            if (!Arrays.equals(colour, lastSent.put(socket, colour))) {
+                socket.writeBinaryMessage(Buffer.buffer(colour));
+            }
+        } else {
             socket.writeBinaryMessage(Buffer.buffer(
                     crop(frame, frameWidth, tile.x() - left, tile.y() - top, tile.width(), tile.height())));
         }
@@ -116,6 +153,7 @@ public class VideoFeed {
             // Already shut down
         }
         moles.clear();
+        lastSent.clear();
     }
 
     /**

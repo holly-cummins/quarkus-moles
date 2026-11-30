@@ -1,5 +1,6 @@
 package org.acme.mole;
 
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -79,7 +80,11 @@ final class VideoFrame {
 
     /** Draws the latest frame, scaled to fill the area, or nothing if no frame has arrived yet. */
     synchronized void paint(Graphics2D g, Rectangle area) {
-        if (any) {
+        if (any && pixels.length == 3) {
+            // A single colour needs no scaling
+            g.setColor(new Color(pixels[2] & 0xff, pixels[1] & 0xff, pixels[0] & 0xff));
+            g.fillRect(area.x, area.y, area.width, area.height);
+        } else if (any) {
             g.drawImage(image, area.x, area.y, area.width, area.height, null);
         }
     }
