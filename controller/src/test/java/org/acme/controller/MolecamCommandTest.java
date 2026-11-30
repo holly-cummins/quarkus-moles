@@ -20,15 +20,14 @@ class MolecamCommandTest {
             "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "144" })
     void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
-        // 144 square slots of 120, 16 x 9 with no gaps, fill the screen; each window is 85% of its tile each way, in
-        // the middle
+        // 144 square slots of 120, 16 x 9 with no gaps, fill the screen, and each window fills its tile
         assertEquals(144, moles.size(), String.join("\n", moles));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.borderless=true")));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-url=ws://127.0.0.1:8765/video/")));
         assertTrue(moles.get(5).contains("-Dmole.video-url=ws://127.0.0.1:8765/video/5 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.target=false")));
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=102 -Dmole.height=102")));
-        assertTrue(moles.get(5).contains("-Dmole.x=609 -Dmole.y=9 "), moles.get(5));
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=120 -Dmole.height=120")));
+        assertTrue(moles.get(5).contains("-Dmole.x=600 -Dmole.y=0 "), moles.get(5));
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dquarkus.profile=molecam")));
 
         String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
@@ -87,11 +86,11 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
-            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "100" })
-    void windowsCanFillTheirTiles(LaunchResult result) {
+            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "85" })
+    void windowsCanStandApart(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
-        // 16 square slots fit best as 6 x 3 of 320
-        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=320 -Dmole.height=320")));
+        // 16 square slots fit best as 6 x 3 of 320, and each window is 85% of that each way
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=272 -Dmole.height=272")));
     }
 
     @Test

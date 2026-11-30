@@ -50,7 +50,7 @@ public interface GameConfig {
 
     /**
      * How much of its tile each mole's window fills, as a percentage of each side, centred on the tile;
-     * {@code --window-size} overrides it. Molecam's are smaller than their tiles, so they stand apart like pixels.
+     * {@code --window-size} overrides it. Smaller windows stand apart like pixels.
      */
     @WithDefault("100")
     int windowSize();

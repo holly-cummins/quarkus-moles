@@ -49,8 +49,7 @@ public class LaunchCommand implements Runnable {
     Integer gap;
 
     @Option(names = "--window-size", description = "How much of its tile each mole's window fills, as a percentage "
-            + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100, or 85 for "
-            + "molecam)")
+            + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100)")
     Integer windowSize;
 
     @Option(names = "--screen-width", defaultValue = "1920", description = "Screen width in pixels (default: ${DEFAULT-VALUE})")
