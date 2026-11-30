@@ -57,6 +57,12 @@ public class LaunchCommand implements Runnable {
             description = "How to run moles: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}, which picks native if it has been built)")
     MoleLauncher.Mode mode;
 
+    @Option(names = "--toolkit",
+            description = "What the moles draw their windows with: ${COMPLETION-CANDIDATES}. Only AWT moles play the "
+                    + "games; the others show molecam's colours and nothing else, for comparing how heavy each is "
+                    + "(default: moles.toolkit, AWT)")
+    Toolkit toolkit;
+
     @Option(names = "--borderless", description = "Remove window decorations, so tiles sit flush "
             + "(default: moles.borderless, which molecam sets)")
     boolean borderless;
@@ -87,11 +93,16 @@ public class LaunchCommand implements Runnable {
         Board board;
         Camera camera = null;
         boolean colours = game.showsVideo() && (videoMode != null ? videoMode : config.videoMode()) == VideoMode.COLOUR;
-        MoleLauncher launcher = new MoleLauncher(mode, borderless, game.showsVideo() ? config.videoPort() : -1, colours,
-                smallRyeConfig.getProfiles());
+        MoleLauncher launcher;
+        try {
+            launcher = new MoleLauncher(toolkit != null ? toolkit : config.toolkit(), mode, borderless,
+                    game.showsVideo() ? config.videoPort() : -1, colours, smallRyeConfig.getProfiles());
+        } catch (IllegalArgumentException e) {
+            throw new ParameterException(spec.commandLine(), e.getMessage());
+        }
         try {
             int slots = count != null ? count : config.count().orElseGet(() -> colours
-                    ? manyMoles(launcher.mode() == MoleLauncher.Mode.NATIVE, aspectRatio)
+                    ? manyMoles(launcher, aspectRatio)
                     : game.showsVideo() ? 16 : 12);
             grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
             board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
@@ -169,12 +180,12 @@ public class LaunchCommand implements Runnable {
                 feed.hold();
             }
             System.out.printf("%s: starting %d %s moles, on a %dx%d grid of %dx%d tiles with %d empty%n", game,
-                    board.initial().size(), launcher.mode(), grid.columns(), grid.rows(), grid.tileWidth(),
+                    board.initial().size(), launcher.label(), grid.columns(), grid.rows(), grid.tileWidth(),
                     grid.tileHeight(), board.empty().size());
             fleet.start();
             fleet.allReady().whenComplete((v, e) -> {
                 startedNanos = System.nanoTime();
-                System.out.printf("%s: %d %s moles up in %.1f ms%n", game, fleet.running(), launcher.mode(),
+                System.out.printf("%s: %d %s moles up in %.1f ms%n", game, fleet.running(), launcher.label(),
                         (startedNanos - start) / 1e6);
                 if (feed != null) {
                     feed.release();
@@ -189,8 +200,11 @@ public class LaunchCommand implements Runnable {
     }
 
     /** As many moles as the machine can take, saying what that's based on. */
-    private int manyMoles(boolean nativeMoles, double aspectRatio) {
-        long moleBytes = Capacity.moleBytes(nativeMoles);
+    private int manyMoles(MoleLauncher launcher, double aspectRatio) {
+        boolean nativeMoles = launcher.mode() == MoleLauncher.Mode.NATIVE;
+        // The native build measures the AWT mole; the others get the same estimates
+        long moleBytes = launcher.toolkit() == Toolkit.AWT ? Capacity.moleBytes(nativeMoles)
+                : nativeMoles ? Capacity.NATIVE_MOLE_BYTES : Capacity.JVM_MOLE_BYTES;
         boolean measured = nativeMoles && moleBytes != Capacity.NATIVE_MOLE_BYTES;
         int moles = Capacity.manyMoles(Capacity.physicalMemory(), moleBytes, screenWidth, screenHeight, aspectRatio);
         System.out.printf("Choosing %d moles: about %d MB each (%s), at most %d, and tiles at least %d pixels wide. "

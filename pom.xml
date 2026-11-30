@@ -8,6 +8,9 @@
 
     <modules>
         <module>mole</module>
+        <module>mole-feed</module>
+        <module>mole-swt</module>
+        <module>mole-ffm</module>
         <module>controller</module>
     </modules>
 
@@ -40,6 +43,11 @@
             <dependency>
                 <groupId>io.quarkiverse.desktop</groupId>
                 <artifactId>quarkus-desktop-awt</artifactId>
+                <version>${quarkus-desktop.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.quarkiverse.desktop</groupId>
+                <artifactId>quarkus-desktop-swt</artifactId>
                 <version>${quarkus-desktop.version}</version>
             </dependency>
         </dependencies>

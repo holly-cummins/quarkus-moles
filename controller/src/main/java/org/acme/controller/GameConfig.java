@@ -52,6 +52,10 @@ public interface GameConfig {
     @WithDefault("colour")
     VideoMode videoMode();
 
+    /** What the moles draw with; only AWT moles play the games, the others are for comparing how heavy each is. */
+    @WithDefault("awt")
+    Toolkit toolkit();
+
     /** The webcam, for the {@code molecam} profile. */
     CameraConfig camera();
 

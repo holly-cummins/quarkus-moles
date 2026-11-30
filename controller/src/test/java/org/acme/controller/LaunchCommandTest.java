@@ -61,4 +61,11 @@ class LaunchCommandTest {
     private static List<String> moleCommands(LaunchResult result) {
         return result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
     }
+
+    @Test
+    @Launch(value = { "launch", "--dry-run", "--toolkit", "swt" }, exitCode = 2)
+    void onlyAwtMolesPlayWhackAMole(LaunchResult result) {
+        assertTrue(result.getErrorOutput().contains("SWT moles can only show molecam's colours"),
+                result.getErrorOutput());
+    }
 }

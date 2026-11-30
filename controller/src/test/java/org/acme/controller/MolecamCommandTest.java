@@ -52,4 +52,31 @@ class MolecamCommandTest {
         assertTrue(ffmpeg.contains("scale=3:4:flags=area"), ffmpeg);
         assertTrue(ffmpeg.contains("crop='min(iw,ih*1440/1080)':'min(ih,iw*1080/1440)'"), ffmpeg);
     }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--camera", "/dev/video7", "-n", "4" })
+    void ffmMolesRunTheirOwnExecutable(LaunchResult result) {
+        List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
+        assertEquals(4, moles.size(), String.join("\n", moles));
+        assertTrue(moles.stream().allMatch(line -> line.startsWith("mole-ffm/target/mole-ffm-1.0.0-SNAPSHOT-runner ")),
+                moles.getFirst());
+        assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.video-colour=true")));
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "JVM", "--toolkit", "swt", "--camera", "/dev/video7", "-n", "4" })
+    void jvmSwtMolesGetNativeAccess(LaunchResult result) {
+        String mole = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).findFirst()
+                .orElseThrow();
+        assertTrue(mole.contains(" --enable-native-access=ALL-UNNAMED "), mole);
+        assertTrue(mole.endsWith(" -jar mole-swt/target/quarkus-app/quarkus-run.jar"), mole);
+    }
+
+    @Test
+    @Launch(value = { "launch", "--dry-run", "--toolkit", "ffm", "--video-mode", "video", "--camera", "/dev/video7" },
+            exitCode = 2)
+    void otherToolkitsOnlyShowColours(LaunchResult result) {
+        assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
+                result.getErrorOutput());
+    }
 }

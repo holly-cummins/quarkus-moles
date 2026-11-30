@@ -9,6 +9,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -30,8 +31,9 @@ public class MoleLauncher {
         LEYDEN
     }
 
-    static final Path NATIVE_EXECUTABLE = Path.of("mole/target/mole-1.0.0-SNAPSHOT-runner");
-    static final Path JAR = Path.of("mole/target/quarkus-app/quarkus-run.jar");
+    /** The AWT mole, which is the one every game uses unless told otherwise. */
+    static final Path NATIVE_EXECUTABLE = Toolkit.AWT.nativeExecutable();
+    static final Path JAR = Toolkit.AWT.jar();
     static final Path AOT_CACHE = Path.of("mole/target/quarkus-app/app.aot");
 
     /**
@@ -58,6 +60,7 @@ public class MoleLauncher {
     /** Quarkus's own profiles, which describe how the controller is running rather than which game it plays. */
     private static final Set<String> BUILT_IN_PROFILES = Set.of("prod", "dev", "test");
 
+    private final Toolkit toolkit;
     private final Mode mode;
     private final boolean borderless;
     private final int videoPort;
@@ -70,12 +73,21 @@ public class MoleLauncher {
      *                 the moles can have settings for the game too, such as {@code %apocalypse.mole...}.
      */
     public MoleLauncher(Mode mode, boolean borderless, int videoPort, List<String> profiles) {
-        this(mode, borderless, videoPort, false, profiles);
+        this(Toolkit.AWT, mode, borderless, videoPort, false, profiles);
     }
 
-    /** @param colours whether the moles show a single colour from the video, rather than a part of the picture */
-    public MoleLauncher(Mode mode, boolean borderless, int videoPort, boolean colours, List<String> profiles) {
-        this.mode = resolve(mode);
+    /**
+     * @param toolkit what the moles draw with; all but AWT can only show molecam's colours
+     * @param colours whether the moles show a single colour from the video, rather than a part of the picture
+     */
+    public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int videoPort, boolean colours,
+            List<String> profiles) {
+        if (toolkit.onlyColours() && (videoPort < 0 || !colours)) {
+            throw new IllegalArgumentException(toolkit + " moles can only show molecam's colours: use the molecam "
+                    + "profile, with the colour video mode");
+        }
+        this.toolkit = toolkit;
+        this.mode = resolve(toolkit, mode);
         this.borderless = borderless;
         this.videoPort = videoPort;
         this.colours = colours;
@@ -84,6 +96,15 @@ public class MoleLauncher {
 
     public Mode mode() {
         return mode;
+    }
+
+    public Toolkit toolkit() {
+        return toolkit;
+    }
+
+    /** How the moles run, such as NATIVE, or NATIVE FFM for moles that aren't AWT ones. */
+    public String label() {
+        return toolkit == Toolkit.AWT ? mode.toString() : mode + " " + toolkit;
     }
 
     /**
@@ -168,13 +189,20 @@ public class MoleLauncher {
     private List<String> command(Map<String, Object> properties) {
         List<String> command = new ArrayList<>();
         if (mode == Mode.NATIVE) {
-            command.add(NATIVE_EXECUTABLE.toString());
+            command.add(toolkit.nativeExecutable().toString());
         } else {
             command.add(javaExecutable());
             if (mode == Mode.LEYDEN) {
                 command.add("-XX:AOTCache=" + AOT_CACHE);
             }
             command.addAll(FAST_START_JVM_OPTIONS);
+            if (toolkit != Toolkit.AWT) {
+                // SWT loads its native libraries, and the FFM mole calls the OS; without this the JVM warns
+                command.add("--enable-native-access=ALL-UNNAMED");
+                if (toolkit.needsFirstThreadOnMac() && isMac()) {
+                    command.add("-XstartOnFirstThread");
+                }
+            }
         }
         properties.forEach((name, value) -> command.add("-D" + name + "=" + value));
         if (!profiles.isEmpty()) {
@@ -182,24 +210,29 @@ public class MoleLauncher {
         }
         if (mode == Mode.JVM || mode == Mode.LEYDEN) {
             command.add("-jar");
-            command.add(JAR.toString());
+            command.add(toolkit.jar().toString());
         }
         return command;
     }
 
     /** Checks the mole has been built for this mode, and explains how to build it if not. */
     public void checkBuilt() {
+        if (mode == Mode.LEYDEN && toolkit != Toolkit.AWT) {
+            throw new IllegalStateException("Only AWT moles have a Leyden build");
+        }
         Path needed = switch (mode) {
-            case NATIVE -> NATIVE_EXECUTABLE;
+            case NATIVE -> toolkit.nativeExecutable();
             case LEYDEN -> AOT_CACHE;
-            default -> JAR;
+            default -> toolkit.jar();
         };
         if (!Files.exists(needed)) {
-            throw new IllegalStateException("No " + needed + " for " + mode + " moles; build it with ./mvnw "
-                    + switch (mode) {
-                        case NATIVE -> "package -pl mole -Dnative";
+            // A toolkit comparison mole needs the module it shares with the others built too, hence -am
+            String modules = toolkit == Toolkit.AWT ? "-pl mole" : "-pl " + toolkit.module() + " -am";
+            throw new IllegalStateException("No " + needed + " for " + mode + " " + toolkit + " moles; build it with "
+                    + "./mvnw " + switch (mode) {
+                        case NATIVE -> "package " + modules + " -Dnative";
                         case LEYDEN -> "verify -pl mole -Dleyden (the training run needs a display)";
-                        default -> "package -pl mole";
+                        default -> "package " + modules;
                     });
         }
     }
@@ -208,11 +241,15 @@ public class MoleLauncher {
         return ChronoUnit.MICROS.between(Instant.EPOCH, Instant.now());
     }
 
-    private static Mode resolve(Mode requested) {
+    private static Mode resolve(Toolkit toolkit, Mode requested) {
         if (requested != Mode.AUTO) {
             return requested;
         }
-        return Files.isExecutable(NATIVE_EXECUTABLE) ? Mode.NATIVE : Mode.JVM;
+        return Files.isExecutable(toolkit.nativeExecutable()) ? Mode.NATIVE : Mode.JVM;
+    }
+
+    private static boolean isMac() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
     }
 
     /** Use the controller's own JVM if it has one; a native controller has no java.home, so fall back to the PATH. */

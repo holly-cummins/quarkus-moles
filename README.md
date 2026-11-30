@@ -2,12 +2,20 @@
 
 A demo of Quarkus start-up speed: a controller launches a fleet of mole windows that tile the screen.
 
-The repo has two Quarkus applications:
+The repo has two main Quarkus applications:
 
 | Module | What it is |
 |---|---|
 | `mole` | One AWT window (with the Quarkiverse `quarkus-desktop-awt` extension). Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
 | `controller` | A picocli CLI (`moles`) that works out the tile layout and spawns one mole process per tile. |
+
+There are also two cut-down moles for comparing how heavy each way of making a window is (see [Comparing toolkits](#comparing-toolkits)). They only show molecam's colours:
+
+| Module | What it is |
+|---|---|
+| `mole-swt` | An SWT window (with `quarkus-desktop-swt`). |
+| `mole-ffm` | No toolkit: it calls AppKit on macOS, or Xlib on Linux, itself, with Java's Foreign Function and Memory API, and only sets its window's background colour. |
+| `mole-feed` | What those two share: reading the colours from the controller. |
 
 ## Build
 
@@ -95,6 +103,25 @@ The controller reads the camera with [ffmpeg](https://ffmpeg.org) (which must be
 Choosing the camera: `--camera DEVICE` (or `MOLES_CAMERA_DEVICE`), as ffmpeg names it. The defaults are `/dev/video0` with `v4l2` on Linux, and `0` with `avfoundation` on macOS; on Windows, name the camera yourself (`dshow`, for example `video=Integrated Camera`). The other settings are in the `moles.camera.*` configuration, which environment variables set (`MOLES_CAMERA_FORMAT`, `MOLES_CAMERA_INPUT_OPTIONS`, `MOLES_CAMERA_FPS`, `MOLES_CAMERA_MIRROR`), and `moles.video-port` (`MOLES_VIDEO_PORT`, default 8765). If ffmpeg can't open the camera with its defaults but lists what the camera supports (a wrong frame rate or size, say, or a pixel format), the controller picks a supported mode and tries again, unless you've set those options yourself. Some cameras need input options, such as `-framerate 30 -pixel_format uyvy422` for macOS. To try it without a camera, use ffmpeg's test pattern, which needs `-re` to run in real time: `MOLES_CAMERA_FORMAT=lavfi MOLES_CAMERA_INPUT_OPTIONS=-re MOLES_CAMERA_DEVICE="testsrc2=size=640x480:rate=15"`.
 
 The profile also sets `--borderless` and `--gap 0` (`moles.borderless`, `moles.gap`), and asks for 16 tiles; `--count` changes that. The moles are always on top but never take focus, so Ctrl-C still reaches the terminal you started it from.
+
+#### Comparing toolkits
+
+On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and back buffer, however little it draws, and hundreds of them have crashed a Mac's GPU. Molecam's colour mode can run moles that draw with something else, with `--toolkit` (or `moles.toolkit`):
+
+- `awt` (the default): the full mole.
+- `swt`: an SWT window, which AppKit (macOS) or GTK (Linux) fills with its background colour.
+- `ffm`: no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
+
+These moles show molecam's colours and nothing else: no times, no clicks, no other games. Build them with the rest (`./mvnw package -Dnative`), or on their own with `./mvnw package -pl mole-swt,mole-ffm -am -Dnative`. JVM ones on macOS need the process's first thread, and the controller starts them with `-XstartOnFirstThread`.
+
+`scripts/CompareToolkits.java` runs molecam with each toolkit in turn, on ffmpeg's test picture rather than the webcam, and measures what the moles cost: how long they took to come up, how much less memory the system had while the video played (per mole), the moles' own memory and CPU, the window server's memory and CPU, and on macOS the GPU's memory and how busy it was (from `ioreg`), and `footprint` for a few moles. Run it from the repository root, after a build:
+
+```
+java scripts/CompareToolkits.java                 # 64 native moles each, 20 s of video
+java scripts/CompareToolkits.java --mode jvm --count 32 --toolkits awt,ffm --seconds 30 --rounds 2
+```
+
+It refuses more than 100 moles without `--force`, and stops a run early if less than 15% of memory is available. The results go to the terminal and to `target/toolkit-comparison-*.md`.
 
 ### Entrances
 

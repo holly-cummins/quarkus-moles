@@ -1,0 +1,37 @@
+package org.acme.mole.ffm;
+
+import java.util.Locale;
+
+/** A window of a single colour, made with the operating system's own API. */
+interface NativeWindow {
+
+    static NativeWindow forThisOs() {
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        if (os.contains("mac")) {
+            return new AppKitWindow();
+        }
+        if (os.contains("linux")) {
+            return new X11Window();
+        }
+        throw new UnsupportedOperationException("The FFM mole runs on macOS and Linux, not " + os);
+    }
+
+    /**
+     * Opens the window, on the thread that will {@link #run} it, and returns once the window system has it on the
+     * screen.
+     *
+     * @param x      from the left of the main screen, as AWT measures it
+     * @param y      from the top of the main screen, as AWT measures it
+     * @param colour as 0xRRGGBB
+     */
+    void open(int x, int y, int width, int height, boolean borderless, String title, int colour);
+
+    /** Changes the window's colour, from any thread. */
+    void setColour(int rgb);
+
+    /** Closes the window, from any thread, and stops the mole. */
+    void close();
+
+    /** Runs the window, on the thread that opened it, until it is closed. */
+    void run();
+}
