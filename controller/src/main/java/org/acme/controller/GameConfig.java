@@ -24,7 +24,8 @@ public interface GameConfig {
 
     /**
      * Percentage of slots to leave empty at the start, so moles have somewhere to move to; {@code --sparseness}
-     * overrides it. Molecam leaves none, as every slot is a pixel of the picture.
+     * overrides it. In molecam the empty slots are extra, finer slots for the moles to move into, where the picture is
+     * interesting, and its count is of moles rather than slots.
      */
     @WithDefault("15")
     int sparseness();

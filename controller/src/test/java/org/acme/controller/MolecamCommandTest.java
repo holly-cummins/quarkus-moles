@@ -17,7 +17,7 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "awt", "--screen-width", "1920",
-            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "16" })
+            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16" })
     void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         // 16 slots of 480x270, with no gaps, fill the screen; each window is 70% of its tile each way, in the middle
@@ -39,7 +39,7 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
-            "--camera", "/dev/video7", "-n", "12", "--window-size", "100" })
+            "--camera", "/dev/video7", "--sparseness", "0", "-n", "12", "--window-size", "100" })
     void eachMoleIsOnePixel(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(12, moles.size(), String.join("\n", moles));
@@ -54,7 +54,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--camera", "/dev/video7", "-n", "4" })
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
     void ffmMolesRunTheirOwnExecutable(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(4, moles.size(), String.join("\n", moles));
@@ -65,7 +65,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--fps", "24", "--camera", "/dev/video7",
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--fps", "24", "--camera", "/dev/video7", "--sparseness", "0",
             "-n", "4" })
     void theFrameRateCanBeChosen(LaunchResult result) {
         assertTrue(ffmpeg(result).contains(",fps=24,"), ffmpeg(result));
@@ -76,7 +76,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "JVM", "--toolkit", "swt", "--camera", "/dev/video7", "-n", "4" })
+    @Launch({ "launch", "--dry-run", "--mode", "JVM", "--toolkit", "swt", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
     void jvmSwtMolesGetNativeAccess(LaunchResult result) {
         String mole = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).findFirst()
                 .orElseThrow();
@@ -86,9 +86,21 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
-            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "16", "--window-size", "100" })
+            "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "100" })
     void windowsCanFillTheirTiles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertTrue(moles.stream().allMatch(line -> line.contains("-Dmole.width=480 -Dmole.height=270")));
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "16" })
+    void aFifthOfTheSlotsAreLeftForTheMolesToMoveInto(LaunchResult result) {
+        List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
+        // 16 moles, and slots for 20: a 4 x 5 grid of 16:9 tiles, which ffmpeg shrinks the picture to
+        assertEquals(16, moles.size(), String.join("\n", moles));
+        String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
+                .orElseThrow();
+        assertTrue(ffmpeg.contains("scale=4:5:flags=area"), ffmpeg);
     }
 }

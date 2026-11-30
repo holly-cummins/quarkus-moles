@@ -24,7 +24,8 @@ public final class RippleNode {
     static final int FPS = 30;
     /** A neighbour not heard from for this long is taken to be at rest: it has stopped, or gone. */
     private static final long STALE_NANOS = 500_000_000;
-    private static final InetAddress LOOPBACK = InetAddress.getLoopbackAddress();
+    /** Not a static constant: a native image can't hold an address made while it was built. */
+    private final InetAddress loopback = InetAddress.getLoopbackAddress();
 
     private final Spring spring;
     private final int basePort;
@@ -81,7 +82,7 @@ public final class RippleNode {
         neighbours = new int[] { column > 0 ? id - 1 : -1, column < columns - 1 ? id + 1 : -1,
                 row > 0 ? id - columns : -1, row < rows - 1 ? id + columns : -1 };
         channel = DatagramChannel.open(StandardProtocolFamily.INET);
-        channel.bind(new InetSocketAddress(LOOPBACK, basePort + id));
+        channel.bind(new InetSocketAddress(loopback, basePort + id));
         channel.configureBlocking(false);
         selector = Selector.open();
         channel.register(selector, SelectionKey.OP_READ);
@@ -177,7 +178,7 @@ public final class RippleNode {
         for (int slot : neighbours) {
             if (slot >= 0) {
                 // To an empty slot it goes nowhere, as nothing is listening there
-                channel.send(out.rewind(), new InetSocketAddress(LOOPBACK, basePort + slot));
+                channel.send(out.rewind(), new InetSocketAddress(loopback, basePort + slot));
             }
         }
     }

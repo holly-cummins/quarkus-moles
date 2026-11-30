@@ -202,6 +202,9 @@ public class VideoFeed {
     /** A new frame has arrived from the camera. */
     public void frame(byte[] frame) {
         latest = frame;
+        if (motion != null) {
+            motion.observe(frame);
+        }
         if (held) {
             return;
         }
@@ -223,7 +226,10 @@ public class VideoFeed {
     }
 
     private void forget(ServerWebSocket socket) {
-        moles.remove(socket);
+        Integer id = moles.remove(socket);
+        if (id != null && motion != null) {
+            motion.gone(id);
+        }
         lastSent.remove(socket);
         lastOffset.remove(socket);
     }
@@ -232,7 +238,8 @@ public class VideoFeed {
         if (socket.isClosed() || socket.writeQueueFull()) {
             return;
         }
-        byte[] colour = pixel(frame, id);
+        // A mole that has moved to another slot shows that slot's colour
+        byte[] colour = pixel(frame, motion != null ? motion.colourSlot(id) : id);
         // A mole whose colour has barely changed (camera noise) has nothing worth repainting
         byte[] previous = lastSent.get(socket);
         if (previous == null || differs(previous, colour)) {

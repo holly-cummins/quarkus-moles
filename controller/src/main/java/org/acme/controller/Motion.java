@@ -22,4 +22,17 @@ interface Motion {
     default byte[] initialMessage() {
         return new byte[4];
     }
+
+    /** Takes in a camera frame, a pixel per slot, for motion that follows the picture; by default, ignores it. */
+    default void observe(byte[] frame) {
+    }
+
+    /** Which slot's colour tile {@code id}'s mole shows: by default, its own. */
+    default int colourSlot(int id) {
+        return id;
+    }
+
+    /** Tile {@code id}'s mole has gone. */
+    default void gone(int id) {
+    }
 }

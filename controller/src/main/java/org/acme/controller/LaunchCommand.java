@@ -38,7 +38,7 @@ public class LaunchCommand implements Runnable {
 
     @Option(names = "--sparseness", paramLabel = "PERCENT",
             description = "Percentage of slots to leave empty at the start, as gaps for moles to move into "
-                    + "(default: moles.sparseness: 15, 80 for mole apocalypse, 0 for molecam)")
+                    + "(default: moles.sparseness: 15, 80 for mole apocalypse, 20 for molecam, whose moles move into the empty slots where the picture is interesting)")
     Integer sparseness;
 
     @Option(names = "--square", description = "Make the tiles square. "
@@ -138,11 +138,17 @@ public class LaunchCommand implements Runnable {
             throw new ParameterException(spec.commandLine(), "Frame rates must be more than 0");
         }
         try {
+            int emptyPercent = sparseness != null ? sparseness : config.sparseness();
             int slots = count != null ? count : config.count().orElseGet(() -> game.showsVideo()
                     ? manyMoles(launcher, aspectRatio)
                     : 12);
+            if (game.showsVideo() && emptyPercent > 0 && emptyPercent < 100) {
+                // Molecam's count is of moles, which is what the machine can take; the empty slots come on top, as
+                // finer slots for the moles to move into where the picture is interesting
+                slots = (int) Math.ceil(slots * 100.0 / (100 - emptyPercent));
+            }
             grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap());
-            board = new Board(grid.tiles(), sparseness != null ? sparseness : config.sparseness(), game.placement());
+            board = new Board(grid.tiles(), emptyPercent, game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);
                 Camera.Settings settings = Camera.Settings.resolve(config.camera(), this.camera, cameraFps);
@@ -178,17 +184,27 @@ public class LaunchCommand implements Runnable {
         Motion motion = wobble ? new Wobble(grid)
                 : distribute ? new PointerRelay(grid, pointer::where, tuning.maxReach())
                 : pointer != null ? new Ripple(grid, pointer::where, tuning) : null;
-        // In the games, with no camera, the windows move at the rate molecam's colours would go out
-        VideoFeed feed = feeds ? new VideoFeed(grid, camera != null ? colourFps : launcher.toolkit().defaultColourFps(),
-                motion) : null;
-        if (camera != null) {
-            System.out.printf("Camera at %d fps, colours to the moles at up to %d fps%n", cameraFps, colourFps);
-        }
         if (motion instanceof Ripple) {
             System.out.println("The moles run away from the mouse pointer (--no-ripple to keep them still)");
         } else if (motion instanceof PointerRelay) {
             System.out.printf("The moles run away from the mouse pointer, and work out the ripple among themselves, "
                     + "by UDP from port %d (--no-ripple to keep them still)%n", config.ripplePort());
+        }
+        if (game.showsVideo() && !board.empty().isEmpty() && !wobble) {
+            if (distribute) {
+                // Each mole's ripple is worked out from its own slot, so it can't move to another
+                System.out.println("The moles stay in their slots with --distributed");
+            } else {
+                motion = new Mosaic(grid, board.initial(), motion);
+                System.out.printf("The moles move to where the picture is interesting: %d slots for %d moles%n",
+                        grid.slots(), board.initial().size());
+            }
+        }
+        // In the games, with no camera, the windows move at the rate molecam's colours would go out
+        VideoFeed feed = feeds ? new VideoFeed(grid, camera != null ? colourFps : launcher.toolkit().defaultColourFps(),
+                motion) : null;
+        if (camera != null) {
+            System.out.printf("Camera at %d fps, colours to the moles at up to %d fps%n", cameraFps, colourFps);
         }
         Fleet fleet = new Fleet(board, launcher, game,
                 config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));
