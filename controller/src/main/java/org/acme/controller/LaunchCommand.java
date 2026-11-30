@@ -38,7 +38,8 @@ public class LaunchCommand implements Runnable {
 
     @Option(names = "--sparseness", paramLabel = "PERCENT",
             description = "Percentage of slots to leave empty at the start, as gaps for moles to move into "
-                    + "(default: moles.sparseness: 15, 80 for mole apocalypse, 20 for molecam, whose moles move into the empty slots where the picture is interesting)")
+                    + "(default: moles.sparseness: 15, 80 for mole apocalypse, 0 for molecam; with --no-distributed, molecam's "
+                    + "moles move into the empty slots where the picture is interesting)")
     Integer sparseness;
 
     @Option(names = "--square", description = "Make the tiles square. "
@@ -91,10 +92,10 @@ public class LaunchCommand implements Runnable {
             + "passing the push on to their neighbours (default: moles.ripple, true)")
     boolean noRipple;
 
-    @Option(names = "--distributed", description = "The moles work out the ripple among themselves, each telling its "
-            + "neighbours where it is, rather than the controller working it out for them all (default: "
-            + "moles.ripple-distributed, false)")
-    boolean distributed;
+    @Option(names = "--distributed", negatable = true, description = "The moles work out the ripple among themselves, "
+            + "each telling its neighbours where it is; --no-distributed has the controller work it out for them all, "
+            + "which molecam's moving moles need (default: moles.ripple-distributed, true)")
+    Boolean distributed;
 
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
@@ -157,7 +158,7 @@ public class LaunchCommand implements Runnable {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
         Ripple.Tuning tuning = new Ripple.Tuning(config.ripplePush(), config.rippleMaxReach(), config.rippleDamping());
-        boolean distribute = pointer != null && (distributed || config.rippleDistributed());
+        boolean distribute = pointer != null && (distributed != null ? distributed : config.rippleDistributed());
         if (distribute) {
             launcher.distributeRipple(grid, config.ripplePort(), tuning);
         }
@@ -192,7 +193,7 @@ public class LaunchCommand implements Runnable {
         if (game.showsVideo() && !board.empty().isEmpty() && !wobble) {
             if (distribute) {
                 // Each mole's ripple is worked out from its own slot, so it can't move to another
-                System.out.println("The moles stay in their slots with --distributed");
+                System.out.println("The moles stay in their slots with the distributed ripple; --no-distributed lets them move");
             } else {
                 motion = new Mosaic(grid, board.initial(), motion, pointer != null ? pointer::where : null);
                 System.out.printf("The moles move to where the picture is interesting: %d slots for %d moles%n",

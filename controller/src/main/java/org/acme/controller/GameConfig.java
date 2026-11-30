@@ -86,10 +86,10 @@ public interface GameConfig {
 
     /**
      * Whether the moles work out the ripple among themselves, each running its own spring and telling its neighbours
-     * where it is, by UDP, rather than the controller working it out for all of them; {@code --distributed} turns it
-     * on too. The ripple then stops at empty slots, where there's no mole to pass it on.
+     * where it is, by UDP, rather than the controller working it out for all of them, which is less smooth;
+     * {@code --no-distributed} turns it off. The ripple then stops at empty slots, where there's no mole to pass it on.
      */
-    @WithDefault("false")
+    @WithDefault("true")
     boolean rippleDistributed();
 
     /**

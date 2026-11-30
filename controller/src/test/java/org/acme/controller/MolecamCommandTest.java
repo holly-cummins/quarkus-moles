@@ -95,7 +95,7 @@ class MolecamCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
-            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "115" })
+            "--screen-height", "1080", "--camera", "/dev/video7", "--no-distributed", "--sparseness", "20", "-n", "115" })
     void aFifthOfTheSlotsAreLeftForTheMolesToMoveInto(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         // 115 moles, and slots for 144: a 16 x 9 grid of square tiles, which ffmpeg shrinks the picture to
@@ -103,5 +103,13 @@ class MolecamCommandTest {
         String ffmpeg = result.getOutputStream().stream().filter(line -> line.startsWith("ffmpeg ")).findFirst()
                 .orElseThrow();
         assertTrue(ffmpeg.contains("scale=16:9:flags=area"), ffmpeg);
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+            "--screen-height", "1080", "--camera", "/dev/video7", "-n", "144" })
+    void leavesNoSlotsEmptyByDefault(LaunchResult result) {
+        List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
+        assertEquals(144, moles.size(), String.join("\n", moles));
     }
 }
