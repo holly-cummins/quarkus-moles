@@ -22,10 +22,16 @@ final class Mosaic implements Motion {
     private static final double REBALANCE_SECONDS = 0.2;
     /** The most moles that set off each time, as a fraction of them all. */
     private static final double MOVING_AT_ONCE = 0.02;
-    /** An empty slot must be this many times as interesting as a mole's slot to take that mole... */
-    private static final double HYSTERESIS = 1.5;
-    /** ...and this much more interesting besides, so two plain slots don't swap a mole back and forth. */
-    private static final double MARGIN = 20;
+    /**
+     * An empty slot must be this many times as interesting as a mole's slot to take that mole... Moving windows is
+     * expensive for the window system, so only a clear difference is worth it.
+     */
+    private static final double HYSTERESIS = 3;
+    /**
+     * ...and this much more interesting besides, so that small differences in the picture don't move moles. The
+     * differences between pixels run from 0 to 765, and movement counts double.
+     */
+    private static final double MARGIN = 150;
     /** How much of each new frame goes into the running average of how interesting a slot is: about a second. */
     private static final double AVERAGING = 0.1;
     /** Movement counts for more than edges: it's what the eye goes to. */
