@@ -66,6 +66,7 @@ public class MoleLauncher {
     private final Mode mode;
     private final boolean borderless;
     private final int windowSize;
+    private Map<String, Object> distributedRipple = Map.of();
     private final int videoPort;
     private final boolean video;
     private final List<String> profiles;
@@ -132,8 +133,25 @@ public class MoleLauncher {
      * @param spawnedAtMicros when the mole is being launched, in microseconds since the epoch, so it can show how
      *                        long it took to appear
      */
+    /**
+     * Has the moles work out the ripple among themselves (see the moles' {@code RippleNode}): each needs the grid's
+     * shape, to find its neighbours, and how to move.
+     */
+    public void distributeRipple(Grid grid, int port, Ripple.Tuning tuning) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("mole.ripple-port", port);
+        properties.put("mole.ripple-columns", grid.columns());
+        properties.put("mole.ripple-rows", grid.rows());
+        properties.put("mole.ripple-tile", Math.min(grid.tileWidth(), grid.tileHeight()));
+        properties.put("mole.ripple-push", tuning.push());
+        properties.put("mole.ripple-max-reach", tuning.maxReach());
+        properties.put("mole.ripple-damping", tuning.damping());
+        distributedRipple = properties;
+    }
+
     public List<String> command(Tile tile, boolean target, boolean replacement, long spawnedAtMicros) {
         Map<String, Object> properties = geometry(tile.shrunk(windowSize));
+        properties.putAll(distributedRipple);
         properties.put("mole.borderless", borderless);
         properties.put("mole.target", target);
         properties.put("mole.replacement", replacement);

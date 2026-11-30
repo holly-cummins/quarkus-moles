@@ -17,7 +17,7 @@ final class Ripple implements Motion {
     static final double HOME = 30;
     /** The springs to the neighbours, which carry the ripple: stronger is a faster, wider ripple. */
     static final double NEIGHBOURS = 80;
-    /** How far the pointer's push reaches, in tiles, from the middle of the window. */
+    /** How far the pointer's push reaches, in tiles, from the middle of the window; the moles' {@code Spring} too. */
     static final double REACH = 1.5;
     /** Steps of the simulation for each frame, to keep it steady. */
     private static final int STEPS = 4;

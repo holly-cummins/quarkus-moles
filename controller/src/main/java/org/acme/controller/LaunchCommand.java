@@ -92,6 +92,11 @@ public class LaunchCommand implements Runnable {
             + "passing the push on to their neighbours (default: moles.ripple, true)")
     boolean noRipple;
 
+    @Option(names = "--distributed", description = "The moles work out the ripple among themselves, each telling its "
+            + "neighbours where it is, rather than the controller working it out for them all (default: "
+            + "moles.ripple-distributed, false)")
+    boolean distributed;
+
     /** When the first moles were up, for timing the game. */
     private volatile long startedNanos;
 
@@ -146,6 +151,11 @@ public class LaunchCommand implements Runnable {
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
+        Ripple.Tuning tuning = new Ripple.Tuning(config.ripplePush(), config.rippleMaxReach(), config.rippleDamping());
+        boolean distribute = pointer != null && (distributed || config.rippleDistributed());
+        if (distribute) {
+            launcher.distributeRipple(grid, config.ripplePort(), tuning);
+        }
         if (!dryRun) {
             try {
                 launcher.checkBuilt();
@@ -165,8 +175,9 @@ public class LaunchCommand implements Runnable {
             return;
         }
 
-        Motion motion = wobble ? new Wobble(grid) : pointer != null ? new Ripple(grid, pointer::where,
-                new Ripple.Tuning(config.ripplePush(), config.rippleMaxReach(), config.rippleDamping())) : null;
+        Motion motion = wobble ? new Wobble(grid)
+                : distribute ? new PointerRelay(grid, pointer::where, tuning.maxReach())
+                : pointer != null ? new Ripple(grid, pointer::where, tuning) : null;
         // In the games, with no camera, the windows move at the rate molecam's colours would go out
         VideoFeed feed = feeds ? new VideoFeed(grid, camera != null ? colourFps : launcher.toolkit().defaultColourFps(),
                 motion) : null;
@@ -175,6 +186,9 @@ public class LaunchCommand implements Runnable {
         }
         if (motion instanceof Ripple) {
             System.out.println("The moles run away from the mouse pointer (--no-ripple to keep them still)");
+        } else if (motion instanceof PointerRelay) {
+            System.out.printf("The moles run away from the mouse pointer, and work out the ripple among themselves, "
+                    + "by UDP from port %d (--no-ripple to keep them still)%n", config.ripplePort());
         }
         Fleet fleet = new Fleet(board, launcher, game,
                 config.startingAtOnce().orElseGet(Runtime.getRuntime()::availableProcessors));

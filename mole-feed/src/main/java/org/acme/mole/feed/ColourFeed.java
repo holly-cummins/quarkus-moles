@@ -11,7 +11,10 @@ import java.util.function.IntConsumer;
 /**
  * Molecam's feed: the controller sends each mole its pixel of the picture over a websocket, three bytes (blue,
  * green, red) per message. It may also send where to put the mole's window, as an offset from its tile: four bytes,
- * two signed 16-bit numbers (x then y, in pixels, big-endian). A message may arrive in several fragments.
+ * two signed 16-bit numbers (x then y, in pixels, big-endian). For the distributed ripple (see {@link RippleNode}), it
+ * sends where the mouse pointer is instead, to the moles near it: five bytes, {@code 'P'} then the pointer's x and y on
+ * the screen, the same way, or {@value #POINTER_GONE} for both once it has gone. A message may arrive in several
+ * fragments.
  */
 public final class ColourFeed {
 
@@ -20,6 +23,9 @@ public final class ColourFeed {
 
     /** A mole's background, and the colour it shows until the first frame arrives, as 0xRRGGBB: black. */
     public static final int BACKGROUND = 0x000000;
+
+    /** A pointer message whose x and y are both this says the pointer has left the mole's neighbourhood. */
+    public static final short POINTER_GONE = Short.MIN_VALUE;
 
     private ColourFeed() {
     }
@@ -50,7 +56,8 @@ public final class ColourFeed {
     /**
      * Connects to the controller's feed for this mole, taking window offsets too.
      *
-     * @param onOffset called with each offset of the window from its tile, in pixels, on the websocket's thread
+     * @param onOffset called with each offset of the window from its tile, in pixels, on the websocket's thread, or
+     *                 the distributed ripple's thread when the mole runs its own part of the ripple
      */
     public static void connect(URI uri, IntConsumer onColour, OffsetConsumer onOffset, Runnable onEnd) {
         AtomicBoolean ended = new AtomicBoolean();
@@ -59,7 +66,10 @@ public final class ColourFeed {
                 onEnd.run();
             }
         };
-        byte[] message = new byte[4];
+        // With the controller's --distributed, the mole works out where its window goes, and the feed only says
+        // where the pointer is
+        RippleNode node = RippleNode.start(onOffset).orElse(null);
+        byte[] message = new byte[5];
         HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, new WebSocket.Listener() {
             private int filled;
 
@@ -78,6 +88,10 @@ public final class ColourFeed {
                     } else if (filled == 4) {
                         onOffset.accept((short) (message[0] << 8 | message[1] & 0xff),
                                 (short) (message[2] << 8 | message[3] & 0xff));
+                    } else if (filled == 5 && message[0] == 'P' && node != null) {
+                        short x = (short) (message[1] << 8 | message[2] & 0xff);
+                        short y = (short) (message[3] << 8 | message[4] & 0xff);
+                        node.pointer(x == POINTER_GONE && y == POINTER_GONE ? null : new double[] { x, y });
                     }
                     filled = 0;
                 }

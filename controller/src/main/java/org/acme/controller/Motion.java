@@ -8,4 +8,18 @@ interface Motion {
 
     /** Where tile {@code id}'s window is now, as an offset from its tile in pixels, right and down. */
     int[] offset(int id);
+
+    /**
+     * What to send tile {@code id}'s mole now; the feed sends it only if it differs from the last. By default, the
+     * window's offset: four bytes, x then y, as signed 16-bit numbers.
+     */
+    default byte[] message(int id) {
+        int[] offset = offset(id);
+        return new byte[] { (byte) (offset[0] >> 8), (byte) offset[0], (byte) (offset[1] >> 8), (byte) offset[1] };
+    }
+
+    /** What a mole is taken to have been sent before anything is: by default, that its window is at its tile. */
+    default byte[] initialMessage() {
+        return new byte[4];
+    }
 }

@@ -84,6 +84,20 @@ public interface GameConfig {
     double rippleDamping();
 
     /**
+     * Whether the moles work out the ripple among themselves, each running its own spring and telling its neighbours
+     * where it is, by UDP, rather than the controller working it out for all of them; {@code --distributed} turns it
+     * on too. The ripple then stops at empty slots, where there's no mole to pass it on.
+     */
+    @WithDefault("false")
+    boolean rippleDistributed();
+
+    /**
+     * The distributed ripple's first UDP port, on this machine only: the mole in slot N listens on this plus N.
+     */
+    @WithDefault("20000")
+    int ripplePort();
+
+    /**
      * What the moles draw with; only AWT moles play the games. If unset, the games use AWT and molecam uses FFM, the
      * lightest mole, where it has been built and runs (see {@link Toolkit#defaultFor}).
      */

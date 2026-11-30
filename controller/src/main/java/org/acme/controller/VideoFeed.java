@@ -160,17 +160,16 @@ public class VideoFeed {
         if (socket.isClosed() || socket.writeQueueFull()) {
             return;
         }
-        int[] offset = motion.offset(id);
-        byte[] message = Buffer.buffer(4).appendShort((short) offset[0]).appendShort((short) offset[1]).getBytes();
-        // A new mole's window starts at its tile
-        byte[] previous = lastOffset.getOrDefault(socket, HOME);
+        byte[] message = motion.message(id);
+        byte[] previous = lastOffset.get(socket);
+        if (previous == null) {
+            previous = motion.initialMessage();
+        }
         if (!Arrays.equals(message, previous)) {
             lastOffset.put(socket, message);
             socket.writeBinaryMessage(Buffer.buffer(message));
         }
     }
-
-    private static final byte[] HOME = new byte[4];
 
     /** Accepts a mole that asks for a tile that exists, and turns the rest away. */
     private void handshake(ServerWebSocketHandshake handshake) {
