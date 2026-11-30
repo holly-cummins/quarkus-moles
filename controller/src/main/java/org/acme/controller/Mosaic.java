@@ -3,6 +3,7 @@ package org.acme.controller;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Molecam with empty slots: the moles move to where the picture is interesting, so the detail gets more pixels than
@@ -10,7 +11,9 @@ import java.util.List;
  * interesting a slot is is how much it differs from its neighbours (edges) and from itself a moment ago (movement),
  * averaged over about a second, so a mole doesn't chase noise. A few times a second the most interesting empty slots
  * take the nearest mole sitting somewhere duller, which jumps across to it. A glide looked better, but moving each
- * window every frame of the way made the window system too slow to keep the picture up on a Mac.
+ * window every frame of the way made the window system too slow to keep the picture up on a Mac. While the pointer
+ * is over the picture the moles stay where they are, so the ripple has the stage to itself and nothing jumps out from
+ * under the pointer.
  * <p>
  * A mole keeps its first slot as its home: it's started there, and is told where its window goes as an offset from
  * it, so moving it to another slot is just a bigger offset. It shows the colour of the slot it's in.
@@ -26,12 +29,12 @@ final class Mosaic implements Motion {
      * An empty slot must be this many times as interesting as a mole's slot to take that mole... Moving windows is
      * expensive for the window system, so only a clear difference is worth it.
      */
-    private static final double HYSTERESIS = 3;
+    private static final double HYSTERESIS = 4;
     /**
      * ...and this much more interesting besides, so that small differences in the picture don't move moles. The
      * differences between pixels run from 0 to 765, and movement counts double.
      */
-    private static final double MARGIN = 150;
+    private static final double MARGIN = 200;
     /** How much of each new frame goes into the running average of how interesting a slot is: about a second. */
     private static final double AVERAGING = 0.1;
     /** Movement counts for more than edges: it's what the eye goes to. */
@@ -39,6 +42,8 @@ final class Mosaic implements Motion {
 
     private final Grid grid;
     private final Motion ripple;
+    /** Where the pointer is, or null if the controller can't tell. */
+    private final Supplier<double[]> pointer;
     private final List<Tile> tiles;
     /** For each mole, by its home slot: the slot it's in. */
     private final int[] slotOf;
@@ -52,10 +57,12 @@ final class Mosaic implements Motion {
     /**
      * @param occupied the slots the moles start in
      * @param ripple   how the moles run from the pointer, by slot, or null
+     * @param pointer  where the pointer is (null from it if unknown), or null to never hold the moles still
      */
-    Mosaic(Grid grid, List<Tile> occupied, Motion ripple) {
+    Mosaic(Grid grid, List<Tile> occupied, Motion ripple, Supplier<double[]> pointer) {
         this.grid = grid;
         this.ripple = ripple;
+        this.pointer = pointer;
         this.tiles = grid.tiles();
         int slots = tiles.size();
         slotOf = new int[slots];
@@ -122,8 +129,21 @@ final class Mosaic implements Motion {
         sinceRebalance += seconds;
         if (sinceRebalance >= REBALANCE_SECONDS) {
             sinceRebalance = 0;
-            rebalance();
+            if (!pointerOverPicture()) {
+                rebalance();
+            }
         }
+    }
+
+    /** Whether the pointer is anywhere over the grid, gaps and edges included. */
+    boolean pointerOverPicture() {
+        double[] at = pointer != null ? pointer.get() : null;
+        if (at == null) {
+            return false;
+        }
+        double right = grid.left() + grid.columns() * (grid.tileWidth() + grid.gap()) - grid.gap();
+        double bottom = grid.top() + grid.rows() * (grid.tileHeight() + grid.gap()) - grid.gap();
+        return at[0] >= grid.left() && at[0] < right && at[1] >= grid.top() && at[1] < bottom;
     }
 
     /** Sends the nearest duller moles to the most interesting empty slots. */

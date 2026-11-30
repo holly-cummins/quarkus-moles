@@ -42,14 +42,14 @@ public class LaunchCommand implements Runnable {
     Integer sparseness;
 
     @Option(names = "--square", description = "Make the tiles square. "
-            + "By default tiles take the screen's aspect ratio.")
+            + "By default tiles take the screen's aspect ratio, except in molecam, whose tiles are square (moles.square).")
     boolean square;
 
     @Option(names = "--gap", description = "Pixels between tiles (default: moles.gap, 20, or 0 for molecam)")
     Integer gap;
 
     @Option(names = "--window-size", description = "How much of its tile each mole's window fills, as a percentage "
-            + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100, or 70 for "
+            + "of each side, so smaller windows stand apart like pixels (default: moles.window-size, 100, or 85 for "
             + "molecam)")
     Integer windowSize;
 
@@ -195,7 +195,7 @@ public class LaunchCommand implements Runnable {
                 // Each mole's ripple is worked out from its own slot, so it can't move to another
                 System.out.println("The moles stay in their slots with --distributed");
             } else {
-                motion = new Mosaic(grid, board.initial(), motion);
+                motion = new Mosaic(grid, board.initial(), motion, pointer != null ? pointer::where : null);
                 System.out.printf("The moles move to where the picture is interesting: %d slots for %d moles%n",
                         grid.slots(), board.initial().size());
             }
