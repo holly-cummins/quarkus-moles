@@ -55,18 +55,14 @@ class MosaicTest {
     }
 
     @Test
-    void aMoleGlides() {
-        play(0.5, 15, 11);
-        // Moved part of the way, not all at once
-        int moved = 0;
-        for (int i = 0; i < 30 && moved == 0; i++) {
+    void aMoleJumpsStraightToItsNewSlot() {
+        // Frame by frame, until the mole changes slot: by then its window is all the way there, in one move
+        for (int i = 0; i < 90 && mosaic.slot(14) == 14; i++) {
+            mosaic.observe(frame(i, 15, 11));
             mosaic.step(1 / 30.0);
-            int x = mosaic.offset(14)[0];
-            if (x > 0 && x < 100) {
-                moved = x;
-            }
+            assertArrayEquals(mosaic.slot(14) == 14 ? new int[] { 0, 0 } : new int[] { 100, 0 }, mosaic.offset(14));
         }
-        assertEquals(true, moved > 0 && moved < 100, "part of the way: " + moved);
+        assertEquals(15, mosaic.slot(14));
     }
 
     @Test
