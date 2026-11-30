@@ -44,15 +44,12 @@ final class AppKitWindow implements NativeWindow {
     private static final FunctionDescriptor VOID_OF_POINTER = FunctionDescriptor.ofVoid(ADDRESS);
     private static final FunctionDescriptor INT = FunctionDescriptor.of(JAVA_INT);
     private static final FunctionDescriptor RECT_OF_INT = FunctionDescriptor.of(RECT, JAVA_INT);
-    private static final FunctionDescriptor POINTER_OF_COLOUR = FunctionDescriptor.of(ADDRESS, JAVA_DOUBLE,
-            JAVA_DOUBLE, JAVA_DOUBLE, JAVA_DOUBLE);
 
     // objc_msgSend, one for each method signature: receiver and selector first
     private static final FunctionDescriptor SEND = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS);
     private static final FunctionDescriptor SEND_VOID = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
     private static final FunctionDescriptor SEND_LONG = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_LONG);
     private static final FunctionDescriptor SEND_BOOL = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_BOOLEAN);
-    private static final FunctionDescriptor SEND_DOUBLE = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_DOUBLE);
     private static final FunctionDescriptor SEND_OBJECT = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS);
     private static final FunctionDescriptor SEND_STRING = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS);
     private static final FunctionDescriptor SEND_COLOUR = FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS,
@@ -68,7 +65,7 @@ final class AppKitWindow implements NativeWindow {
             JAVA_LONG);
 
     static final List<FunctionDescriptor> DOWNCALLS = List.of(POINTER, POINTER_OF_POINTER, VOID_OF_POINTER, INT,
-            RECT_OF_INT, POINTER_OF_COLOUR, SEND, SEND_VOID, SEND_LONG, SEND_BOOL, SEND_DOUBLE, SEND_OBJECT, SEND_STRING, SEND_COLOUR,
+            RECT_OF_INT, SEND, SEND_VOID, SEND_LONG, SEND_BOOL, SEND_OBJECT, SEND_STRING, SEND_COLOUR,
             SEND_INIT_WINDOW, SEND_ON_MAIN_THREAD, SEND_DETACH_THREAD, SEND_FOR_OBJECT, SEND_ARGUMENT);
 
     /** NSApplicationActivationPolicyAccessory: no Dock icon or menu bar, but its windows show and take clicks. */
@@ -79,9 +76,6 @@ final class AppKitWindow implements NativeWindow {
     private static final long BACKING_BUFFERED = 2;
     /** NSFloatingWindowLevel: above other apps' windows. */
     private static final long FLOATING = 3;
-    private static final double OUTLINE_WIDTH = 1;
-    /** Translucent black, so the outline is a darker shade of whatever colour the mole shows. */
-    private static final double OUTLINE_OPACITY = 0.45;
 
     private final Arena arena = Arena.ofAuto();
     private final Linker linker = Linker.nativeLinker();
@@ -196,18 +190,6 @@ final class AppKitWindow implements NativeWindow {
             sendBool.invokeExact(window, selector("setOpaque:"), true);
             // Tiles touch, so each shadow falls on the neighbouring tiles, and is blended again whenever they change
             sendBool.invokeExact(window, selector("setHasShadow:"), style.shadow());
-            if (style.outline()) {
-                // A border on the content view's Core Animation layer: drawn round the edge, over the window's
-                // background, and composited without redrawing when the colour changes
-                MemorySegment view = (MemorySegment) send.invokeExact(window, selector("contentView"));
-                sendBool.invokeExact(view, selector("setWantsLayer:"), true);
-                MemorySegment layer = (MemorySegment) send.invokeExact(view, selector("layer"));
-                MemorySegment black = (MemorySegment) c(coreGraphics, "CGColorCreateSRGB", POINTER_OF_COLOUR)
-                        .invokeExact(0.0, 0.0, 0.0, OUTLINE_OPACITY);
-                sendObject.invokeExact(layer, selector("setBorderColor:"), black);
-                linker.downcallHandle(msgSend, SEND_DOUBLE).invokeExact(layer, selector("setBorderWidth:"),
-                        OUTLINE_WIDTH);
-            }
             sendLong.invokeExact(window, selector("setLevel:"), FLOATING);
             MemorySegment nsTitle = (MemorySegment) linker.downcallHandle(msgSend, SEND_STRING).invokeExact(
                     objcClass("NSString"), selector("stringWithUTF8String:"), arena.allocateFrom(title));

@@ -31,9 +31,8 @@ interface NativeWindow {
      *
      * @param borderless no title bar or frame
      * @param shadow     the window system draws a shadow round it, where it can
-     * @param outline    a thin dark line just inside its edge, so tiles that touch still look like separate windows
      */
-    record Style(boolean borderless, boolean shadow, boolean outline) {
+    record Style(boolean borderless, boolean shadow) {
     }
 
     /** Changes the window's colour, from any thread. */

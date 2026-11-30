@@ -51,7 +51,7 @@ java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --scre
 
 `--count` is roughly how many slots you want. The controller works out the rows and columns, and rounds the count up to fill the last row, so 7 becomes a 3x3 grid of 9. By default each tile has the screen's aspect ratio. Add `--square` for square tiles.
 
-Add `--sparseness 30` to leave 30% of the slots empty at the start, chosen at random. Whenever a mole closes, a new one opens in a random empty slot, and the slot it left becomes empty. With no empty slots, the new mole takes the old one's place.
+15% of the slots start empty, chosen at random; `--sparseness 30` (or `moles.sparseness`) leaves 30% empty instead, and `--sparseness 0` none. Whenever a mole closes, a new one opens in a random empty slot, and the slot it left becomes empty. With no empty slots, the new mole takes the old one's place. Molecam leaves no slots empty, as every one is a pixel of the picture.
 
 One mole is the target. It shows the Quarkus logo, and clicking it closes it; clicks on the other moles do nothing. The target's replacement becomes the new target, so the target jumps to a random empty slot, and it's always a mole that has only just started. Replacements flash as they appear, with rings rippling out from the centre. The entrance only animates a window that is already showing, so it doesn't slow down the replacement.
 
@@ -128,7 +128,7 @@ java scripts/CompareToolkits.java                 # 64 native moles each, 20 s o
 java scripts/CompareToolkits.java --mode jvm --count 32 --toolkits awt,ffm --seconds 30 --rounds 2
 ```
 
-AWT windows on macOS always have a shadow (a plain AWT `Frame` has no way to turn it off), and borderless FFM moles have none, so they can differ in WindowServer and GPU load for that reason alone. `+fpsN` runs the camera and colours at N frames a second, for any toolkit, so `--toolkits ffm+fps10,ffm+fps30` shows what a faster picture costs. `--toolkits ffm,ffm+shadow` measures what shadows cost: `+shadow` gives the FFM moles shadows, through the `mole.shadow` setting (`MOLE_SHADOW=true` on the controller, which the moles inherit). Shadows make touching tiles look like separate windows, and there are two other ways to compare: `+gapN` leaves N pixels between tiles (the controller's `--gap`; any toolkit), and `+outline` gives FFM moles a thin dark line just inside their edge (`mole.outline`, `MOLE_OUTLINE`), a Core Animation layer border on macOS and the window's own border on X11.
+AWT windows on macOS always have a shadow (a plain AWT `Frame` has no way to turn it off), and borderless FFM moles have none, so they can differ in WindowServer and GPU load for that reason alone. `+fpsN` runs the camera and colours at N frames a second, for any toolkit, so `--toolkits ffm+fps10,ffm+fps30` shows what a faster picture costs. `--toolkits ffm,ffm+shadow` measures what shadows cost: `+shadow` gives the FFM moles shadows, through the `mole.shadow` setting (`MOLE_SHADOW=true` on the controller, which the moles inherit). Shadows make touching tiles look like separate windows; to compare another way, `+gapN` leaves N pixels between tiles (the controller's `--gap`; any toolkit).
 
 `+wobble` (any toolkit; the controller's `--wobble`) moves every mole's window on every frame, in a wave spreading out from the middle of the screen, a quarter of a tile each way: `--toolkits ffm,ffm+wobble` shows what moving windows costs, for moles that run away from the mouse pointer. Only the moles near the pointer would move, so this is the worst case.
 

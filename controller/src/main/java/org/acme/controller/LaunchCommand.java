@@ -38,7 +38,7 @@ public class LaunchCommand implements Runnable {
 
     @Option(names = "--sparseness", paramLabel = "PERCENT",
             description = "Percentage of slots to leave empty at the start, as gaps for moles to move into "
-                    + "(default: moles.sparseness, 0 for whack-a-mole)")
+                    + "(default: moles.sparseness: 15, 80 for mole apocalypse, 0 for molecam)")
     Integer sparseness;
 
     @Option(names = "--square", description = "Make the tiles square. "

@@ -15,7 +15,7 @@ class LaunchCommandTest {
 
     @Test
     @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "4",
-            "--screen-width", "400", "--screen-height", "300", "--gap", "0" })
+            "--screen-width", "400", "--screen-height", "300", "--gap", "0", "--sparseness", "0" })
     void dryRunPrintsOneCommandPerTile(LaunchResult result) {
         var lines = moleCommands(result);
         assertEquals(4, lines.size());
@@ -48,9 +48,16 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "7" })
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "7", "--sparseness", "0" })
     void countIsRoundedUpToFillTheGrid(LaunchResult result) {
         assertEquals(9, moleCommands(result).size());
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "12" })
+    void fifteenPercentOfSlotsStartEmpty(LaunchResult result) {
+        // 15% of 12 is 1.8, which rounds to 2
+        assertEquals(10, moleCommands(result).size());
     }
 
     @Test
