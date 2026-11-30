@@ -53,8 +53,9 @@ public class MoleLauncher {
      * A mole that has been started.
      *
      * @param ready completes once the mole has painted its window, or has exited
+     * @param painted completes once the mole has painted its window, and never if it exits first
      */
-    public record Launched(Process process, CompletableFuture<Void> ready) {
+    public record Launched(Process process, CompletableFuture<Void> ready, CompletableFuture<Void> painted) {
     }
 
     /** Quarkus's own profiles, which describe how the controller is running rather than which game it plays. */
@@ -156,7 +157,8 @@ public class MoleLauncher {
                 .redirectInput(ProcessBuilder.Redirect.INHERIT)
                 .redirectError(ProcessBuilder.Redirect.INHERIT)
                 .start();
-        return new Launched(mole, watchForReady(mole, quiet));
+        CompletableFuture<Void> painted = new CompletableFuture<>();
+        return new Launched(mole, watchForReady(mole, painted, quiet), painted);
     }
 
     public Process launchGameOver(Tile screen, String score) throws IOException {
@@ -171,12 +173,13 @@ public class MoleLauncher {
      * 256 carriers, so with a few hundred moles every carrier would be stuck waiting on a mole, and nothing else that
      * runs on virtual threads, such as the next mole's reader or the camera, would get to run.
      */
-    private static CompletableFuture<Void> watchForReady(Process mole, boolean quiet) {
+    private static CompletableFuture<Void> watchForReady(Process mole, CompletableFuture<Void> painted, boolean quiet) {
         CompletableFuture<Void> ready = new CompletableFuture<>();
         Thread.ofPlatform().daemon().stackSize(256 << 10).name("mole-output-" + mole.pid()).start(() -> {
             try (BufferedReader output = mole.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
                     if (line.equals(READY)) {
+                        painted.complete(null);
                         ready.complete(null);
                     } else if (!quiet) {
                         System.out.println(line);
@@ -263,7 +266,7 @@ public class MoleLauncher {
         return Files.isExecutable(toolkit.nativeExecutable()) ? Mode.NATIVE : Mode.JVM;
     }
 
-    private static boolean isMac() {
+    static boolean isMac() {
         return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
     }
 

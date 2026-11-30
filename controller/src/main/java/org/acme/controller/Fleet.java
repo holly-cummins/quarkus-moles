@@ -26,7 +26,12 @@ import java.util.concurrent.TimeUnit;
  */
 public class Fleet {
 
-    /** A mole that fails this quickly is broken rather than closed, so relaunching it would just loop. */
+    /**
+     * What a mole that aborts (SIGABRT, 128 + 6) before painting usually means on macOS: IOSurface, which holds windows'
+     * pixels, takes about 1020 clients across the whole system, and a mole beyond that fails an assertion.
+     */
+    static final int ABORTED = 134;
+    /** A mole that fails this quickly, or before painting its window, is broken rather than closed. */
     private static final Duration CRASH_WINDOW = Duration.ofSeconds(1);
     /** A starting mole that hasn't painted by now no longer holds up the next one. */
     static final long READY_TIMEOUT_SECONDS = 5;
@@ -39,6 +44,7 @@ public class Fleet {
     private int moles;
     private int whacked;
     private boolean stopped;
+    private boolean explainedAborts;
     private CompletableFuture<Void> allReady = CompletableFuture.completedFuture(null);
 
     /**
@@ -186,20 +192,33 @@ public class Fleet {
         Process mole = launched.process();
         processes.add(mole);
         moles++;
-        mole.onExit().thenAccept(exited -> closed(tile, target, exited, Duration.ofNanos(System.nanoTime() - launchedAt)));
+        mole.onExit().thenAccept(exited -> closed(tile, target, exited, launched.painted().isDone(),
+                Duration.ofNanos(System.nanoTime() - launchedAt)));
         return launched.ready();
     }
 
-    private void closed(Tile tile, boolean target, Process mole, Duration lifetime) {
+    /** Whether a mole that exited broke, rather than closing as a mole does: an error, quickly or before it painted. */
+    static boolean failed(int exitCode, boolean painted, Duration lifetime) {
+        return exitCode != 0 && (!painted || lifetime.compareTo(CRASH_WINDOW) < 0);
+    }
+
+    private void closed(Tile tile, boolean target, Process mole, boolean painted, Duration lifetime) {
         synchronized (this) {
             processes.remove(mole);
             moles--;
             if (stopped) {
                 return;
             }
-            if (mole.exitValue() != 0 && lifetime.compareTo(CRASH_WINDOW) < 0) {
-                System.err.printf("Mole %d exited with code %d after %d ms, so its slot stays empty%n", tile.id(),
-                        mole.exitValue(), lifetime.toMillis());
+            if (failed(mole.exitValue(), painted, lifetime)) {
+                System.err.printf("Mole %d exited with code %d after %d ms%s, so its slot stays empty%n", tile.id(),
+                        mole.exitValue(), lifetime.toMillis(), painted ? "" : ", before painting its window");
+                if (!explainedAborts && !painted && mole.exitValue() == ABORTED && MoleLauncher.isMac()) {
+                    explainedAborts = true;
+                    System.err.printf("An aborted mole on macOS is usually IOSurface refusing it (look for \"unable to "
+                            + "open IOSurface kernel service\" above): it takes about 1020 apps with windows at once, "
+                            + "moles and everything else together, and %d moles are running. Ask for fewer with -n.%n",
+                            moles);
+                }
                 if (target && !game.everyMoleIsATarget()) {
                     System.err.println("That was the target, so there is no target now");
                 }
