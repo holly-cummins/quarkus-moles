@@ -42,8 +42,8 @@ Every pixel is a process. The number of pixels is tuned to the available resourc
 | `--native` | Native moles. The default, if they have been built. |
 | `--jvm` | Moles on the JVM. |
 | `--leyden` | Moles on the JVM with a Leyden AOT cache (AWT only; see [Leyden](#leyden)). |
-| `--awt` | Draw windows with AWT. The default for the games. |
-| `--swt` | Draw windows with SWT. Plays the games too. |
+| `--awt` | Draw windows with AWT. The fallback where there's no SWT mole, and the only toolkit with a Leyden build. |
+| `--swt` | Draw windows with SWT. The default for the games. |
 | `--ffm` | Draw windows with no toolkit: AppKit or Xlib directly. Molecam only, and its default. |
 
 Choose at most one of the modes and one of the toolkits (`measure` accepts several of each).
@@ -118,8 +118,8 @@ flowchart LR
 
 On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and back buffer, however little it draws, and hundreds of them have crashed a Mac's GPU. So molecam runs moles that draw with something else: `ffm` moles by default, on macOS and Linux, where they have been built; otherwise AWT ones, and it says why. Choose with `--awt`, `--swt` or `--ffm` (or `moles.toolkit`):
 
-- `awt`: the full mole, which the games use unless told otherwise.
-- `swt`: an SWT window. In molecam, AppKit (macOS) or GTK (Linux) fills it with its background colour. It plays the games too, with `--swt`, with the same pictures, times and entrance as the AWT mole.
+- `awt`: the first mole, which the games used to use. It's the fallback where there's no SWT or FFM mole, and the only one with a Leyden build.
+- `swt`: an SWT window, and the games' default. In molecam, AppKit (macOS) or GTK (Linux) fills it with its background colour. In the games it shows the same pictures, times and entrance as the AWT mole, and in one run of apocalypse the game ended in 7 s against 10.5 s with AWT.
 - `ffm` (molecam's default): no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
 
 FFM moles show molecam's colours and nothing else: no times, no clicks, no games. Build them with the rest (`./mvnw package -Dnative`), or on their own with `./mvnw package -pl mole-swt,mole-ffm -am -Dnative`. JVM ones on macOS need the process's first thread, and the controller starts them with `-XstartOnFirstThread`.

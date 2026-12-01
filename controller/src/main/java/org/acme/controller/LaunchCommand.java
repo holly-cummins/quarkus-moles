@@ -71,7 +71,7 @@ public class LaunchCommand implements Runnable {
     private int screenWidth;
     private int screenHeight;
 
-    /** --native, --jvm and --leyden, and --awt, --swt and --ffm. Without them: native if built, and moles.toolkit, or AWT for the games and FFM for molecam. */
+    /** --native, --jvm and --leyden, and --awt, --swt and --ffm. Without them: native if built, and moles.toolkit, or SWT for the games and FFM for molecam. */
     @Mixin
     MoleChoice choice;
 

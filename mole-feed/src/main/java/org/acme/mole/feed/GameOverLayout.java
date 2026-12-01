@@ -1,13 +1,15 @@
 package org.acme.mole.feed;
 
 /**
- * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the controller is stopped. Its
- * look, the same for every toolkit.
+ * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the player presses Escape, or
+ * {@link #DISMISS_SECONDS} pass. Its look, the same for every toolkit.
  * <p>
  * Making a window see-through makes its text see-through too, so a toolkit makes this two windows. A very transparent
  * overlay covers the screen, so the moles show through it, and it swallows the player's clicks. A solid card in the
  * middle, owned by the overlay so it stays on top of it, carries the text, so it stays readable. Neither can be closed
- * by clicking: players clicking frantically at the last moles would dismiss it before seeing their score.
+ * by clicking: players clicking frantically at the last moles would dismiss it before seeing their score. The overlay
+ * covers everything and floats above other apps, so there must be a way out: Escape closes it, and if the card has lost
+ * the keyboard focus (the player switched apps), it closes itself after a while.
  */
 public final class GameOverLayout {
 
@@ -15,6 +17,9 @@ public final class GameOverLayout {
     public static final int HEADLINE = 0xFF3B30;
     public static final int TEXT = 0xFFF4E0;
     public static final String TITLE = "GAME OVER";
+
+    /** How long the game-over screen stays up, if the player doesn't press Escape, before it closes itself. */
+    public static final int DISMISS_SECONDS = 30;
 
     private GameOverLayout() {
     }

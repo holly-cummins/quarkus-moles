@@ -5,7 +5,7 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * What a mole draws its window with. AWT and SWT play every game. FFM is a cut-down mole for comparing how heavy a
+ * What a mole draws its window with. SWT and AWT play every game. FFM is a cut-down mole for comparing how heavy a
  * window can be: it only shows molecam's colours. Each is built by its own
  * modules ({@code ./mvnw package -pl mole-swt -am}, and likewise for mole-ffm, with {@code -Dnative} for native ones).
  */
@@ -42,33 +42,31 @@ public enum Toolkit {
     }
 
     /**
-     * The toolkit to use when none is chosen: AWT for the games, which FFM moles can't play, and FFM for molecam,
+     * The toolkit to use when none is chosen: SWT for the games, which FFM moles can't play, and FFM for molecam,
      * whose moles cost a fraction of an AWT one (an AWT mole on macOS sets up its own Metal pipeline), so many more
-     * fit. Molecam falls back to AWT where there is no FFM mole to run: on systems other than macOS and Linux, if it
+     * fit. Both fall back to AWT where the preferred mole can't run: on systems other than macOS and Linux, if it
      * hasn't been built, and for Leyden, which only AWT moles have.
      *
-     * @return the toolkit, and why molecam isn't using FFM, or null if it is or the game needs AWT anyway
+     * @return the toolkit, and why it isn't the preferred one, if it isn't
      */
     static Choice defaultFor(boolean video, MoleLauncher.Mode mode) {
-        if (!video) {
-            return new Choice(AWT, null);
-        }
+        Toolkit preferred = video ? FFM : SWT;
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (!os.contains("mac") && !os.contains("linux")) {
-            return new Choice(AWT, "FFM moles only run on macOS and Linux");
+            return new Choice(AWT, preferred + " moles only run on macOS and Linux");
         }
         boolean built = switch (mode) {
-            case AUTO -> Files.isExecutable(FFM.nativeExecutable()) || Files.exists(FFM.jar());
-            case NATIVE -> Files.isExecutable(FFM.nativeExecutable());
-            case JVM -> Files.exists(FFM.jar());
+            case AUTO -> Files.isExecutable(preferred.nativeExecutable()) || Files.exists(preferred.jar());
+            case NATIVE -> Files.isExecutable(preferred.nativeExecutable());
+            case JVM -> Files.exists(preferred.jar());
             case LEYDEN -> false;
         };
         if (!built) {
             return new Choice(AWT, mode == MoleLauncher.Mode.LEYDEN ? "only AWT moles have a Leyden build"
-                    : "no FFM mole has been built (./mvnw package -pl mole-ffm -am"
+                    : "no " + preferred + " mole has been built (./mvnw package -pl " + preferred.module() + " -am"
                             + (mode == MoleLauncher.Mode.JVM ? "" : " -Dnative") + ")");
         }
-        return new Choice(FFM, null);
+        return new Choice(preferred, null);
     }
 
     /** A default toolkit, and why it isn't the lighter one, if there's anything to say. */

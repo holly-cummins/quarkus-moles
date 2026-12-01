@@ -3,6 +3,8 @@ package org.acme.mole.swt;
 import org.acme.mole.feed.Area;
 import org.acme.mole.feed.GameOverLayout;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.GC;
@@ -12,12 +14,15 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the controller is stopped.
+ * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the player presses Escape, or
+ * {@link GameOverLayout#DISMISS_SECONDS} pass.
  * <p>
  * Making a window see-through makes its text see-through too, so this is two windows. A very transparent overlay
  * covers the screen, so the moles show through it, and it swallows the player's clicks. A solid card in the middle,
  * owned by the overlay so it stays on top of it, carries the text, so it stays readable. Neither has a close button,
  * and clicks do nothing, so players clicking frantically at the last moles can't dismiss it before seeing their score.
+ * The overlay floats above every app, so Escape (the card takes the keyboard focus) or a timeout closes both, and the
+ * process exits with its last window; otherwise a player who switched apps could never get out.
  */
 final class GameOverShell {
 
@@ -42,15 +47,33 @@ final class GameOverShell {
         overlay.setBounds(screen);
         overlay.setAlpha(GameOverLayout.opacity(overlayOpacity) * 255 / 100);
 
-        Shell card = new Shell(overlay, SWT.ON_TOP | SWT.NO_FOCUS | SWT.NO_TRIM | SWT.DOUBLE_BUFFERED);
+        Shell card = new Shell(overlay, SWT.ON_TOP | SWT.NO_TRIM | SWT.DOUBLE_BUFFERED);
         card.setBackground(colour(BACKGROUND));
         Area cardArea = GameOverLayout.card(new Area(screen.x, screen.y, screen.width, screen.height));
         card.setBounds(cardArea.x(), cardArea.y(), cardArea.width(), cardArea.height());
         card.addPaintListener(e -> game.paint(display, e.gc, card.getClientArea()));
 
+        card.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                if (e.keyCode == SWT.ESC) {
+                    close(overlay);
+                }
+            }
+        });
+        display.timerExec(GameOverLayout.DISMISS_SECONDS * 1000, () -> close(overlay));
+
         // The overlay first, so the card opens on top of it
         overlay.open();
         card.open();
+        card.forceActive();
+    }
+
+    /** Closes the overlay, and the card it owns, which ends the process. */
+    private static void close(Shell overlay) {
+        if (!overlay.isDisposed()) {
+            overlay.close();
+        }
     }
 
     private void paint(Display display, GC gc, Rectangle area) {

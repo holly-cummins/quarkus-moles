@@ -23,10 +23,10 @@ class MoleChoice {
     @Option(names = "--leyden", description = "Run moles on the JVM with a Leyden AOT cache (AWT moles only)")
     boolean leyden;
 
-    @Option(names = "--awt", description = "Draw windows with AWT: the default for the games")
+    @Option(names = "--awt", description = "Draw windows with AWT: the heaviest mole, and the only one with a Leyden build")
     boolean awt;
 
-    @Option(names = "--swt", description = "Draw windows with SWT")
+    @Option(names = "--swt", description = "Draw windows with SWT (the default for the games)")
     boolean swt;
 
     @Option(names = "--ffm", description = "Draw windows with no toolkit, calling AppKit or Xlib directly (molecam only)")
