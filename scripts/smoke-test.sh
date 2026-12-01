@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 expected=6
 
 controller/target/controller-1.0.0-SNAPSHOT-runner launch --mode NATIVE \
-    --screen-width 1280 --screen-height 720 --count "$expected" &
+    --screen-width 1280 --screen-height 720 --count "$expected" --sparseness 0 &
 controller=$!
 trap 'kill "$controller" 2>/dev/null || true' EXIT
 
