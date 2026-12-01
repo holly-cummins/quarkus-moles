@@ -10,8 +10,6 @@
         <module>mole</module>
         <module>mole-feed</module>
         <module>mole-swt</module>
-        <module>mole-swing</module>
-        <module>mole-javafx</module>
         <module>mole-ffm</module>
         <module>controller</module>
     </modules>
@@ -29,7 +27,6 @@
         <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
         <quarkus.platform.version>4.0.0</quarkus.platform.version>
         <quarkus-desktop.version>1.0.0</quarkus-desktop.version>
-        <quarkus-fx.version>0.12.0</quarkus-fx.version>
         <skipITs>true</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
@@ -52,16 +49,6 @@
                 <groupId>io.quarkiverse.desktop</groupId>
                 <artifactId>quarkus-desktop-swt</artifactId>
                 <version>${quarkus-desktop.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.desktop</groupId>
-                <artifactId>quarkus-desktop-swing</artifactId>
-                <version>${quarkus-desktop.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.fx</groupId>
-                <artifactId>quarkus-fx</artifactId>
-                <version>${quarkus-fx.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

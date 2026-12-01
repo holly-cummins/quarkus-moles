@@ -234,7 +234,7 @@ public class MoleLauncher {
             }
             command.addAll(FAST_START_JVM_OPTIONS);
             if (toolkit != Toolkit.AWT) {
-                // SWT and JavaFX load native libraries, and the FFM mole calls the OS; without this the JVM warns
+                // SWT loads its native libraries, and the FFM mole calls the OS; without this the JVM warns
                 command.add("--enable-native-access=ALL-UNNAMED");
                 if (toolkit.needsFirstThreadOnMac() && isMac()) {
                     command.add("-XstartOnFirstThread");
