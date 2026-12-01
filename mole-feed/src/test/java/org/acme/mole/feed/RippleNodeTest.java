@@ -89,6 +89,36 @@ class RippleNodeTest {
     }
 
     @Test
+    void aSlowWindowStillEndsUpHome() throws Exception {
+        Spring.Tuning tuning = new Spring.Tuning(TILE, 300, 0.8, 8);
+        int[] last = { 0, 0 };
+        java.util.concurrent.atomic.AtomicInteger moves = new java.util.concurrent.atomic.AtomicInteger();
+        RippleNode node = new RippleNode(new Spring(tuning, TILE / 2, TILE / 2), basePort, 0, SIZE, SIZE, (dx, dy) -> {
+            moves.incrementAndGet();
+            synchronized (last) {
+                last[0] = dx;
+                last[1] = dy;
+            }
+            try {
+                // Slower than a step, so the node backs off between moves
+                Thread.sleep(120);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        nodes.add(node);
+        Thread.ofPlatform().daemon().start(node::runForTest);
+        node.pointer(new double[] { 80, 50 });
+        Thread.sleep(500);
+        node.pointer(null);
+        Thread.sleep(4000);
+        synchronized (last) {
+            assertArrayEquals(new int[] { 0, 0 }, last, "the window ends where the ripple rests");
+        }
+        assertTrue(moves.get() < 500 / 50 + 5, "the node rested between moves: " + moves.get());
+    }
+
+    @Test
     void thePushTravelsFromMoleToMoleAndDiesAway() throws Exception {
         start();
         // Just right of the middle of the left column's middle tile: it runs left
@@ -106,7 +136,12 @@ class RippleNodeTest {
         assertTrue(furthest >= 1, "the ripple reaches three tiles away: " + furthest);
 
         pointerGone();
-        Thread.sleep(3000);
+        // The ring takes a few seconds to die away; a window stays within a pixel of where it is until it rests
+        long settle = System.nanoTime() + 8_000_000_000L;
+        while (System.nanoTime() < settle && java.util.stream.IntStream.range(0, SIZE * SIZE)
+                .anyMatch(id -> offset(id)[0] != 0 || offset(id)[1] != 0)) {
+            Thread.sleep(50);
+        }
         for (int id = 0; id < SIZE * SIZE; id++) {
             assertArrayEquals(new int[] { 0, 0 }, offset(id), "mole " + id + " settles home");
         }

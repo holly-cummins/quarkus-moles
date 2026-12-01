@@ -21,7 +21,13 @@ import java.util.Optional;
  */
 public final class RippleNode {
 
-    static final int FPS = 30;
+    /** Steps a second. Each is a window move, which is what the window system struggles with when many moles move. */
+    static final int FPS = 20;
+    /**
+     * A window moves only when it is this many pixels from where it was last put, or has come to rest: the last pixel of
+     * a ring's jiggle is invisible, and costs the window system as much as any other move.
+     */
+    static final int MIN_MOVE = 2;
     /** A neighbour not heard from for this long is taken to be at rest: it has stopped, or gone. */
     private static final long STALE_NANOS = 500_000_000;
     /** Not a static constant: a native image can't hold an address made while it was built. */
@@ -40,6 +46,8 @@ public final class RippleNode {
     private int shownX;
     private int shownY;
     private boolean failureSaid;
+    /** Window moves wait until then, after one that took longer than a step, so a struggling window system gets a rest. */
+    private long movesAllowedAt;
 
     /**
      * Starts the node, reading its settings from the mole's {@code mole.ripple-*} system properties, if the controller
@@ -127,19 +135,33 @@ public final class RippleNode {
                 last = now;
                 int x = (int) Math.round(spring.x());
                 int y = (int) Math.round(spring.y());
-                if (x != shownX || y != shownY) {
-                    shownX = x;
-                    shownY = y;
-                    try {
-                        mover.accept(x, y);
-                    } catch (RuntimeException e) {
-                        // A window that wouldn't move once must not end the ripple: a node that dies leaves its
-                        // neighbours to take it for at rest, and the ripple stops there
-                        failed(e);
+                boolean due = Math.abs(x - shownX) >= MIN_MOVE || Math.abs(y - shownY) >= MIN_MOVE
+                        || (spring.atRest() && (x != shownX || y != shownY));
+                boolean waiting = false;
+                if (due) {
+                    if (now < movesAllowedAt) {
+                        // The last move was slow: carry on working out the ripple, but leave the window until later
+                        waiting = true;
+                    } else {
+                        shownX = x;
+                        shownY = y;
+                        try {
+                            mover.accept(x, y);
+                        } catch (RuntimeException e) {
+                            // A window that wouldn't move once must not end the ripple: a node that dies leaves its
+                            // neighbours to take it for at rest, and the ripple stops there
+                            failed(e);
+                        }
+                        long took = System.nanoTime() - now;
+                        if (took > frame) {
+                            // Rest for as long as the move took, so at most half the time goes on moving
+                            movesAllowedAt = now + took + took;
+                        }
                     }
                 }
                 boolean wasActive = active;
-                active = at != null || !spring.atRest() || !neighboursStill;
+                // A move still waiting keeps the node awake, so the window gets to where the ripple has come to rest
+                active = at != null || !spring.atRest() || !neighboursStill || waiting;
                 if (active || wasActive) {
                     // Every step while moving, and once more on coming to rest, so the neighbours see it stop
                     tell(out);
