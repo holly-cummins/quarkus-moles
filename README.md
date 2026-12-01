@@ -17,6 +17,29 @@ There are also two cut-down moles for comparing how heavy each way of making a w
 | `mole-ffm` | No toolkit: it calls AppKit on macOS, or Xlib on Linux, itself, with Java's Foreign Function and Memory API, and only sets its window's background colour. |
 | `mole-feed` | What those two share: reading the colours from the controller. |
 
+## Quick start
+
+You need JDK 25 (or [mise](https://mise.jdx.dev), which also installs the GraalVM that native builds need: `mise trust && mise install`), and [ffmpeg](https://ffmpeg.org) on the `PATH` for molecam. Build, then run everything from the repository root:
+
+```
+./mvnw package                  # JVM build; add -Dnative for native moles, which start far faster
+```
+
+The three modes:
+
+```
+# 1. Whack-a-mole: a grid of moles; click the one that shows a mole, and the moles run from your pointer
+java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12
+
+# 2. Mole apocalypse: moles keep arriving from the bottom of the screen until it is full
+java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch
+
+# 3. Molecam: every mole is one pixel of your webcam picture
+java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch
+```
+
+If a native mole has been built it is used automatically; add `--mode JVM` (or `LEYDEN`) to compare. Press Ctrl-C in the terminal to stop the controller, which closes every mole; if the moles cover the terminal, see [When the moles cover the screen](#when-the-moles-cover-the-screen). [DEMO.md](DEMO.md) is a script for showing all three modes in a talk.
+
 ## Build
 
 ```
@@ -41,7 +64,11 @@ Quarkus comes from the core `io.quarkus:quarkus-bom` 4.0.0, as `quarkus-desktop-
 
 `scripts/smoke-test.sh` checks a native build end to end: the native controller launches a grid of native moles, every window must appear, a mole that closes must be replaced, and stopping the controller must close them. It needs an X display and `xwininfo`; on a headless Linux box, run it as `xvfb-run scripts/smoke-test.sh`.
 
-## Run
+## The three modes
+
+The moles run in three modes, each a different story about start-up speed. They all use the same controller, from the repository root; `--mode NATIVE`, `JVM` or `LEYDEN` (see [Native, JVM and Leyden](#native-jvm-and-leyden)) changes how fast the moles start, and Ctrl-C stops everything.
+
+### Whack-a-mole
 
 Run from the repository root, because the controller finds the mole under `mole/target/`:
 
@@ -58,30 +85,6 @@ The controller asks the OS how big the main screen is (CoreGraphics on macOS, X1
 One mole is the target. It shows a mole, and clicking it closes it; the other moles show the Quarkus logo, and clicks on them do nothing. The target's replacement becomes the new target, so the target jumps to a random empty slot, and it's always a mole that has only just started. Replacements flash as they appear, with rings rippling out from the centre. The entrance only animates a window that is already showing, so it doesn't slow down the replacement.
 
 In every game, the moles run away from the mouse pointer, and the push spreads to their neighbours as a ripple, like leaves on a pond when you run a hand through the water. The controller asks the OS where the pointer is, 30 times a second (CoreGraphics on macOS, `XQueryPointer` on Linux with X11; elsewhere the moles stay put). By default the moles work out the ripple among themselves (see below); with `--no-distributed` the controller works it out: every slot is held to its tile by a spring and joined to its four neighbours by more springs, the pointer pushes away the slots within one and a half tiles of it, and friction settles it. A mole goes at most 0.8 of a tile from home, so one chased far enough stops running and can be caught. In the games the ripple settles in about half a second, so the moles stay easy to click; in molecam the moles run further, up to a whole tile, and bounce for about two seconds, like water. To tune it, set `moles.ripple-push` (how hard the pointer pushes: 300 moves a mole under it about half a tile; molecam's is 450), `moles.ripple-max-reach` (in tiles: 0.8, and 1.0 in molecam) and `moles.ripple-damping` (higher settles sooner, with less bounce: 12, and 4 in molecam), or `MOLES_RIPPLE_PUSH`, `MOLES_RIPPLE_MAX_REACH` and `MOLES_RIPPLE_DAMPING`. Each mole connects to the controller's websocket (`mole.motion-url`; in molecam, the `mole.video-url` it gets its colour from) and moves its window to where it's told; only moles that move get a message. The moles keep still until they're all up, as moving hundreds of windows slows the opening of the rest. With the distributed ripple, the default (`--no-distributed` or `moles.ripple-distributed=false` turns it off), the moles work out the ripple among themselves instead: each mole runs its own spring, and tells its four neighbours where it is, by UDP on this machine (the mole in slot N listens on port 20000 plus N; `moles.ripple-port` changes the 20000). The controller only tells the moles near the pointer where it is. So the ripple you see is messages passing from process to process, and it stops at an empty slot, where there's no mole to pass it on. A mole at rest sleeps until a neighbour or the pointer wakes it. Each mole only knows where its neighbours were when they last sent, a frame ago at most, so in theory the ripple could be a little less smooth than the controller's when the machine is busy, though on a Mac it looks smoother. `--no-ripple` (or `moles.ripple=false`) keeps them still; `--wobble`, for measuring what moving windows costs, moves every window all the time instead (see [Comparing toolkits](#comparing-toolkits)).
-
-### Leyden
-
-Leyden mode runs JVM moles with a JDK AOT cache ([JEP 483](https://openjdk.org/jeps/483) and successors, JDK 25), which Quarkus builds by recording a training run of the app. Build the mole with the `leyden` profile:
-
-```
-./mvnw verify -pl mole -am -Dleyden
-```
-
-This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM records what the mole does: the `training` profile makes it a target that makes its entrance and then clicks itself, so the recording covers a whole mole's life. Quarkus then writes the cache to `mole/target/quarkus-app/app.aot`. The training run opens a window, so it needs a display (on a headless Linux box, use `xvfb-run`).
-
-Then launch with `--mode LEYDEN`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--mode JVM` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
-
-Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb):
-
-| Mole | Fills the screen in | One mole paints in |
-|---|---|---|
-| JVM | 5.5–6.7 s | 225–270 ms |
-| Leyden | 2.6–2.8 s | 123–132 ms |
-| Native | 0.4–0.5 s | about 20 ms |
-
-JVM moles are started to paint as soon as they can. The controller runs them with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData` (a mole is too short-lived for the optimising compiler to pay off), and the Leyden training run uses the same options, so the cache matches.
-
-The moles used to be SWT windows. AWT makes little difference on the JVM, but a native AWT mole paints about three times as fast as a native SWT one, which had to start GTK: with SWT, the screen filled in 5.8 s on the JVM, 3.7 s with Leyden and 1.4 s native.
 
 ### Mole apocalypse
 
@@ -154,7 +157,7 @@ Results on an Apple Silicon Mac with 52 GB, 64 native moles and 20 s of video ea
 
 Nearly all of an AWT mole's cost is GPU memory: each one sets up its own Metal pipeline. Shadows cost GPU time and WindowServer CPU, but little memory. GPU memory is system-wide, so other apps move it by a few hundred MB.
 
-### Entrances
+## Entrances
 
 The entrance is configurable. Moles inherit the controller's environment, so set environment variables before starting the controller:
 
@@ -171,11 +174,39 @@ The entrance is configurable. Moles inherit the controller's environment, so set
 
 For example, `MOLE_ENTRANCE_RIPPLES_COUNT=6 MOLE_ENTRANCE_FLASH_MILLIS=0 java -jar controller/target/quarkus-app/quarkus-run.jar launch --sparseness 30`.
 
+## Native, JVM and Leyden
+
 If a native mole has been built, it's used automatically. Use `--mode JVM`, `--mode LEYDEN` (see Leyden, above) or `--mode NATIVE` to choose. Add `--dry-run` to print the commands instead of running them, and `--help` to see all options.
+
+### Leyden
+
+Leyden mode runs JVM moles with a JDK AOT cache ([JEP 483](https://openjdk.org/jeps/483) and successors, JDK 25), which Quarkus builds by recording a training run of the app. Build the mole with the `leyden` profile:
+
+```
+./mvnw verify -pl mole -am -Dleyden
+```
+
+This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM records what the mole does: the `training` profile makes it a target that makes its entrance and then clicks itself, so the recording covers a whole mole's life. Quarkus then writes the cache to `mole/target/quarkus-app/app.aot`. The training run opens a window, so it needs a display (on a headless Linux box, use `xvfb-run`).
+
+Then launch with `--mode LEYDEN`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--mode JVM` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
+
+Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb):
+
+| Mole | Fills the screen in | One mole paints in |
+|---|---|---|
+| JVM | 5.5–6.7 s | 225–270 ms |
+| Leyden | 2.6–2.8 s | 123–132 ms |
+| Native | 0.4–0.5 s | about 20 ms |
+
+JVM moles are started to paint as soon as they can. The controller runs them with `-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData` (a mole is too short-lived for the optimising compiler to pay off), and the Leyden training run uses the same options, so the cache matches.
+
+The moles used to be SWT windows. AWT makes little difference on the JVM, but a native AWT mole paints about three times as fast as a native SWT one, which had to start GTK: with SWT, the screen filled in 5.8 s on the JVM, 3.7 s with Leyden and 1.4 s native.
+
+## Stopping the moles
 
 Stopping the controller (Ctrl-C) closes every mole it started. A mole that exits with an error within a second of launch, or before it has painted its window, isn't replaced, so a broken build doesn't relaunch forever.
 
-#### When the moles cover the screen
+### When the moles cover the screen
 
 Moles float above every other window, so with enough of them, or on a small screen, they hide the terminal you started them from, and Activity Monitor too. You don't need to see the terminal to stop them:
 
@@ -186,7 +217,8 @@ Moles float above every other window, so with enough of them, or on a small scre
 
 JVM moles on macOS each get a Dock icon, because the `java` launcher isn't an app bundle; native moles don't. Set `MOLE_MACOS_HIDE_DOCK_ICON=true` before starting the controller to keep JVM moles out of the Dock too.
 
-Notes:
+## Notes
+
 - On macOS, native moles stay out of the Dock and don't steal focus, thanks to an Info.plist embedded at build time (the `macos` profile in `mole/pom.xml`).
 - The AWT moles haven't been tried on macOS yet. Native AWT on macOS needs GraalVM 25.1 or newer (pinned in `mise.toml`) and the Xcode Command Line Tools.
 - Moles float above other windows, and a click on one registers even when another app is active.
