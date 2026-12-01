@@ -32,6 +32,18 @@ class MoleChoice {
     @Option(names = "--ffm", description = "Draw windows with no toolkit, calling AppKit or Xlib directly (molecam only)")
     boolean ffm;
 
+    /**
+     * Options typed before the command name, as in {@code moles --jvm launch}, land in {@link MolesCommand}'s unmatched
+     * arguments and would otherwise be dropped without a word.
+     */
+    void checkPlacement() {
+        if (spec.parent() != null && spec.parent().userObject() instanceof MolesCommand top
+                && !top.launchArguments.isEmpty()) {
+            throw new ParameterException(spec.commandLine(), "Put options after the command name, as in `moles "
+                    + spec.name() + " " + String.join(" ", top.launchArguments) + "`, not before it");
+        }
+    }
+
     /** Every mode asked for, in the order the flags are listed. */
     List<MoleLauncher.Mode> modes() {
         List<MoleLauncher.Mode> modes = new ArrayList<>();
@@ -64,6 +76,7 @@ class MoleChoice {
 
     /** The one mode asked for, or {@code AUTO} if none was; an error if there is more than one. */
     MoleLauncher.Mode mode() {
+        checkPlacement();
         List<MoleLauncher.Mode> modes = modes();
         if (modes.size() > 1) {
             throw new ParameterException(spec.commandLine(), "Choose one of --native, --jvm and --leyden");
