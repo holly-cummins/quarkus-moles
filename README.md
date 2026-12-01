@@ -123,7 +123,7 @@ On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and b
 
 - `awt`: the full mole, and the only one that plays the games, so they always use it.
 - `swing`: a Swing `JFrame`. Swing draws through AWT, so on macOS this is still an AWT mole underneath, with its Metal pipeline; it is here to show what the lightweight components on top add.
-- `javafx`: a JavaFX `Stage`, filled with the scene's background colour. JavaFX has its own scene graph and renderer (Prism: Metal on macOS, OpenGL ES 2 or its software pipeline on Linux) and its own native libraries, and no way to ask for a window that never takes the keyboard focus, so a JavaFX mole takes focus when it opens (after clicking on the terminal again, Ctrl-C still works). JVM JavaFX moles on macOS must *not* be started with `-XstartOnFirstThread`, which the controller knows.
+- `javafx`: a JavaFX `Stage`, filled with the scene's background colour. JavaFX has its own scene graph and renderer (Prism, which picks a pipeline of its own: software on a headless Linux box) and its own native libraries, and no way to ask for a window that never takes the keyboard focus, so a JavaFX mole takes focus when it opens (after clicking on the terminal again, Ctrl-C still works). JVM JavaFX moles on macOS must *not* be started with `-XstartOnFirstThread`, which the controller knows.
 - `swt`: an SWT window, which AppKit (macOS) or GTK (Linux) fills with its background colour.
 - `ffm` (molecam's default): no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
 
@@ -156,7 +156,7 @@ Results on an Apple Silicon Mac with 52 GB, 64 native moles and 20 s of video ea
 | Window server CPU | 46% | 15% | 15–17% | 27–31% |
 | Moles' CPU, all 64 | 49% | 14% | 17–18% | 14–15% |
 
-Results on a 10-core Linux box (aarch64, 18 GB) with Xvfb and the Openbox window manager, so no GPU: 32 moles and 15 s of video each, the median of 3 runs for native moles and 2 for JVM ones. Without a window manager, AWT and Swing moles can take exactly 5 s to come up (their window waits for one that never answers), so leave Xvfb on its own out of it. Swing and JavaFX are not on the Mac table above; run `scripts/CompareToolkits.java` there for them.
+Results on a 10-core Linux box (aarch64, 18 GB) with Xvfb and the Openbox window manager, so no GPU: 32 moles and 15 s of video each, the median of 3 runs for native moles and 2 for JVM ones. Without a window manager, AWT and Swing moles can take exactly 5 s to come up (their window waits for one that never answers), so leave Xvfb on its own out of it. The Mac figures for Swing and JavaFX are below.
 
 | | AWT | Swing | JavaFX | SWT | FFM |
 |---|---|---|---|---|---|
@@ -167,7 +167,18 @@ Results on a 10-core Linux box (aarch64, 18 GB) with Xvfb and the Openbox window
 | JVM: memory per mole (system) | 82.5 MB | 86 MB | 112 MB | 91 MB | 81 MB |
 | JVM: mole RSS | 100 MB | 104 MB | 184 MB | 129 MB | 97 MB |
 
-Swing costs what AWT does, as it draws through it. A JavaFX mole costs about three times as much memory as an AWT one when native, and a little over a third more on the JVM, as it brings its own renderer and libraries (a software pipeline here; on a Mac, Metal). SWT's CPU is GTK keeping up with Openbox, so it doesn't say what it would cost on a Mac. None of this says anything about the GPU memory that dominates on macOS.
+Swing costs what AWT does, as it draws through it. A JavaFX mole costs about three times as much memory as an AWT one when native, and a little over a third more on the JVM, as it brings its own renderer and libraries (a software pipeline here). The Mac is the other way round: see below. SWT's CPU is GTK keeping up with Openbox, so it doesn't say what it would cost on a Mac. None of this says anything about the GPU memory that dominates on macOS.
+
+The same comparison for Swing and JavaFX on the Apple Silicon Mac with 52 GB (32 native moles, 20 s of video, 2 runs; ranges), alongside AWT, SWT and FFM from the same session:
+
+| Native | AWT | Swing | JavaFX | SWT | FFM |
+|---|---|---|---|---|---|
+| Moles up in | 3.1–4.6 s | 2.6–3.8 s | 2.5–2.8 s | 2.2–2.7 s | 1.5–2.1 s |
+| Mole footprint | 228 MB | 232 MB | 152 MB | 20 MB | 20 MB |
+| GPU memory, all 32 | +5.5–6.0 GB | +5.5–6.0 GB | +3.8–4.3 GB | +0.2–0.4 GB | +0.1 GB |
+| Window server CPU | 62% | 70% | 45% | 24–28% | 22–25% |
+
+On the JVM the footprints are 308, 313, 241, 105 and 96 MB: native takes 80–90 MB off each, and none of the GPU memory. Swing is AWT again. JavaFX uses about a third less GPU than AWT, but that is still 50 times SWT's. AWT and Swing windows have shadows and the others don't, which accounts for some of their window server load.
 
 Nearly all of an AWT mole's cost is GPU memory: each one sets up its own Metal pipeline. Shadows cost GPU time and WindowServer CPU, but little memory. GPU memory is system-wide, so other apps move it by a few hundred MB.
 
