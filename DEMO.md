@@ -33,7 +33,7 @@ TODO: your hook. Possibly: what does "fast start-up" buy you, if the app only st
 *Setup:* the idea is that every mole is a separate Quarkus app, with its own process and window.
 
 ```
-java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12
+java -jar controller/target/quarkus-app/quarkus-run.jar --count 12
 ```
 
 *Do:*
@@ -44,7 +44,7 @@ java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12
 *Then switch to the JVM, to feel the difference:*
 
 ```
-java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --jvm
+java -jar controller/target/quarkus-app/quarkus-run.jar --count 12 --jvm
 ```
 
 *Numbers to quote* (a mole starting and painting, on a 10-core Linux box): native about 20 ms, Leyden 123–132 ms,
@@ -60,7 +60,7 @@ JVM 225–270 ms.
 full, the game is over.
 
 ```
-java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch
+java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
 *Do:*
@@ -70,7 +70,7 @@ java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run
 4. If there is time, `--leyden` (which needs `./mvnw verify -pl mole-awt -am -Dleyden` first): about **2.6–2.8 seconds**.
 
 ```
-java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch --jvm
+java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar --jvm
 ```
 
 *The point:* TODO (suggested: the same code, three ways of running it: native, JVM and Leyden's ahead-of-time cache,
@@ -83,7 +83,7 @@ and what you get is a different game. Start-up is a feature, and you can feel th
 *Setup:* if a mole is that cheap, how many can there be? Let each one be a pixel.
 
 ```
-java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch
+java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
 *Do:*
@@ -99,7 +99,7 @@ molecam uses a lighter FFM mole by default, which calls the OS's window API dire
 
 *Fallbacks:*
 - No camera: use ffmpeg's test picture (see [the README](README.md#molecam)):
-  `MOLES_CAMERA_FORMAT=lavfi MOLES_CAMERA_INPUT_OPTIONS=-re MOLES_CAMERA_DEVICE="testsrc2=size=640x480:rate=15" java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch`
+  `MOLES_CAMERA_FORMAT=lavfi MOLES_CAMERA_INPUT_OPTIONS=-re MOLES_CAMERA_DEVICE="testsrc2=size=640x480:rate=15" java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar`
 - Too many moles for the machine: `-n 200`.
 - Picture slow to appear: molecam uses FFM moles by default, if they are built (`./mvnw package -pl mole-ffm -am -Dnative`); otherwise it falls back to AWT ones, which wait for every mole before showing any video, and it says so when it starts.
 

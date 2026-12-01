@@ -16,7 +16,7 @@ java -jar controller/target/quarkus-app/quarkus-run.jar
 ### Play Mole Apocalypse
 
 ```
-java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch
+java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
 Try to destroy the moles before they fill the screen – it's hard. Native moles are the hardest, because they start the fastest. Add `--leyden` or `--jvm` to slow them down and make it easier.
@@ -28,7 +28,7 @@ Install [ffmpeg](https://ffmpeg.org), for example, with `brew install ffmpeg`.
 Then launch:
 
 ```
-java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch
+java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
 Every pixel is a process. The number of pixels is tuned to the available resources.
