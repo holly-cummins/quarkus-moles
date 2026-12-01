@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * What a mole draws its window with. AWT is the full mole, for every game. The others are cut-down moles for
  * comparing how heavy each way of making a window is: they only show molecam's colours, and are built by their own
- * modules ({@code ./mvnw package -pl mole-swt -am}, and likewise for mole-ffm, with {@code -Dnative} for native ones).
+ * modules ({@code ./mvnw package -pl mole-swt -am}, and likewise for mole-swing, mole-javafx and mole-ffm, with {@code -Dnative} for native ones).
  */
 public enum Toolkit {
 
@@ -16,6 +16,12 @@ public enum Toolkit {
 
     /** SWT, through quarkus-desktop-swt: the platform's own widgets, with AppKit or GTK drawing the window. */
     SWT("mole-swt"),
+
+    /** Swing, through quarkus-desktop-swing: a {@code JFrame}, which is AWT underneath, so on macOS it has AWT's Metal pipeline. */
+    SWING("mole-swing"),
+
+    /** JavaFX, through quarkus-fx: its own scene graph and renderer (Prism), and its own native libraries. */
+    JAVAFX("mole-javafx"),
 
     /**
      * No toolkit: the mole calls AppKit (macOS) or Xlib (Linux) itself, through Java's Foreign Function and Memory
@@ -82,31 +88,41 @@ public enum Toolkit {
 
     /**
      * Whether the mole has to run on the process's first thread on macOS, which a JVM only gives {@code main} with
-     * {@code -XstartOnFirstThread}. AWT starts its own AppKit thread instead.
+     * {@code -XstartOnFirstThread}. AWT, Swing and JavaFX start their own AppKit thread instead (and JavaFX breaks
+     * if the first thread is taken).
      */
     boolean needsFirstThreadOnMac() {
-        return this != AWT;
+        return this == SWT || this == FFM;
     }
 
     /**
-     * How fast the camera runs by default. AWT moles get 15 frames a second: hundreds of them repainting fill a Mac's
-     * GPU. The others hardly touch the GPU, so they get 30, which is what most cameras do.
+     * Whether each mole brings its own GPU pipeline (Metal, on a Mac), so hundreds of them repainting can fill the
+     * GPU: AWT, Swing, which is AWT underneath, and JavaFX, which has its own renderer. SWT and FFM windows are
+     * AppKit's or the X server's, and hardly touch the GPU.
+     */
+    boolean hasOwnGpuPipeline() {
+        return this == AWT || this == SWING || this == JAVAFX;
+    }
+
+    /**
+     * How fast the camera runs by default. Moles with their own GPU pipeline get 15 frames a second: hundreds of them
+     * repainting fill a Mac's GPU. The others hardly touch the GPU, so they get 30, which is what most cameras do.
      */
     int defaultCameraFps() {
-        return this == AWT ? 15 : 30;
+        return hasOwnGpuPipeline() ? 15 : 30;
     }
 
     /** How many times a second, at most, molecam's colours go out by default; as fast as the camera for all but AWT. */
     int defaultColourFps() {
-        return this == AWT ? VideoFeed.DEFAULT_COLOUR_FPS : defaultCameraFps();
+        return hasOwnGpuPipeline() ? VideoFeed.DEFAULT_COLOUR_FPS : defaultCameraFps();
     }
 
     /**
-     * Whether molecam holds the video back until every mole is up. Hundreds of AWT moles painting while the rest are
-     * still opening load a Mac's GPU, so they wait; the others hardly touch the GPU, so their picture fills in as they
+     * Whether molecam holds the video back until every mole is up. Hundreds of moles with their own GPU pipeline painting while the rest are
+     * still opening load a Mac's GPU, so they wait; SWT and FFM ones hardly touch the GPU, so their picture fills in as they
      * come up rather than staying black for the minute it can take to open hundreds of windows.
      */
     boolean holdsVideoUntilAllUp() {
-        return this == AWT;
+        return hasOwnGpuPipeline();
     }
 }

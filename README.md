@@ -9,13 +9,15 @@ The repo has two main Quarkus applications:
 | `mole` | One AWT window (with the Quarkiverse `quarkus-desktop-awt` extension). Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
 | `controller` | A picocli CLI (`moles`) that works out the tile layout and spawns one mole process per tile. |
 
-There are also two cut-down moles for comparing how heavy each way of making a window is (see [Comparing toolkits](#comparing-toolkits)). They only show molecam's colours:
+There are also four cut-down moles for comparing how heavy each way of making a window is (see [Comparing toolkits](#comparing-toolkits)). They only show molecam's colours:
 
 | Module | What it is |
 |---|---|
 | `mole-swt` | An SWT window (with `quarkus-desktop-swt`). |
+| `mole-swing` | A Swing `JFrame` (with `quarkus-desktop-swing`, which sits on `quarkus-desktop-awt`). |
+| `mole-javafx` | A JavaFX `Stage` (with the Quarkiverse [`quarkus-fx`](https://docs.quarkiverse.io/quarkus-fx/dev/index.html) extension). |
 | `mole-ffm` | No toolkit: it calls AppKit on macOS, or Xlib on Linux, itself, with Java's Foreign Function and Memory API, and only sets its window's background colour. |
-| `mole-feed` | What those two share: reading the colours from the controller. |
+| `mole-feed` | What those four share: reading the colours from the controller. |
 
 ## Build
 
@@ -105,7 +107,7 @@ Start the controller with the `molecam` profile, and the moles tile the screen, 
 java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar launch
 ```
 
-Every mole is one pixel of the picture: one process, one window, one colour, the average of the part of the picture behind it. ffmpeg shrinks each frame to one pixel per mole, so a mole is sent just three bytes per frame, and there can be a lot of moles. Unless you say how many with `-n`, the controller picks as many as the machine can take: 40% of its memory, at what a mole of the toolkit and mode being launched costs this machine (measured; see [Build](#build)), no more than fit with tiles 48 pixels wide, and no more than 800. What a mole costs varies a lot: on an Apple Silicon Mac an AWT mole costs about 260 MB, nearly all of it GPU memory, and an FFM one about 8–20 MB (see [Comparing toolkits](#comparing-toolkits)), so the same Mac picks about 80 AWT moles, or 800 FFM ones, where the ceiling stops it. Hundreds of AWT moles have kernel-panicked a Mac, by filling its memory with GPU allocations; 529 FFM moles ran without trouble, at 41% of a core for WindowServer, but 1024 never all appear, however much memory there is. That's a fixed limit in macOS: IOSurface, the kernel service that holds windows' pixels, takes about 1020 clients across the whole system, and every mole is an app of its own, so moles and everything else with a window share them. With a browser, a chat app and the usual background helpers open, that leaves room for about 900–950 moles; a mole beyond that aborts with `unable to open IOSurface kernel service` and `1020 existing clients`, followed by a list of them, and its tile stays empty. That's why the default stops at 800. You can ask for more with `-n`, and closing other apps makes room for a few more, but no Mac will run much over 1000 moles. AWT moles get no video until they are all up, as painting slows hundreds of windows opening; SWT and FFM moles get theirs as soon as they connect, so the picture fills in while the rest start. A mole is only repainted when its colour changes by more than camera noise. How often colours go out depends on the toolkit, because each update repaints every mole that changed: AWT moles get at most 10 a second, from a camera at 15, as hundreds of them repainting load a Mac's GPU heavily; SWT and FFM moles hardly touch the GPU, so the camera runs at 30 and they get every frame. `--fps N` sets both (or `moles.camera.fps` and `moles.colour-fps`, `MOLES_CAMERA_FPS` and `MOLES_COLOUR_FPS`); colours never go out faster than the camera.
+Every mole is one pixel of the picture: one process, one window, one colour, the average of the part of the picture behind it. ffmpeg shrinks each frame to one pixel per mole, so a mole is sent just three bytes per frame, and there can be a lot of moles. Unless you say how many with `-n`, the controller picks as many as the machine can take: 40% of its memory, at what a mole of the toolkit and mode being launched costs this machine (measured; see [Build](#build)), no more than fit with tiles 48 pixels wide, and no more than 800. What a mole costs varies a lot: on an Apple Silicon Mac an AWT mole costs about 260 MB, nearly all of it GPU memory, and an FFM one about 8–20 MB (see [Comparing toolkits](#comparing-toolkits)), so the same Mac picks about 80 AWT moles, or 800 FFM ones, where the ceiling stops it. Hundreds of AWT moles have kernel-panicked a Mac, by filling its memory with GPU allocations; 529 FFM moles ran without trouble, at 41% of a core for WindowServer, but 1024 never all appear, however much memory there is. That's a fixed limit in macOS: IOSurface, the kernel service that holds windows' pixels, takes about 1020 clients across the whole system, and every mole is an app of its own, so moles and everything else with a window share them. With a browser, a chat app and the usual background helpers open, that leaves room for about 900–950 moles; a mole beyond that aborts with `unable to open IOSurface kernel service` and `1020 existing clients`, followed by a list of them, and its tile stays empty. That's why the default stops at 800. You can ask for more with `-n`, and closing other apps makes room for a few more, but no Mac will run much over 1000 moles. AWT moles (and Swing and JavaFX ones, which come with their own GPU pipeline too) get no video until they are all up, as painting slows hundreds of windows opening; SWT and FFM moles get theirs as soon as they connect, so the picture fills in while the rest start. A mole is only repainted when its colour changes by more than camera noise. How often colours go out depends on the toolkit, because each update repaints every mole that changed: AWT, Swing and JavaFX moles get at most 10 a second, from a camera at 15, as hundreds of them repainting load a Mac's GPU heavily; SWT and FFM moles hardly touch the GPU, so the camera runs at 30 and they get every frame. `--fps N` sets both (or `moles.camera.fps` and `moles.colour-fps`, `MOLES_CAMERA_FPS` and `MOLES_COLOUR_FPS`); colours never go out faster than the camera.
 
 The controller reads the camera with [ffmpeg](https://ffmpeg.org) (which must be on the `PATH`), mirrors the picture, crops it to the shape of the grid, and averages it down to a pixel per mole. It serves each mole its pixel over a websocket, on `127.0.0.1` only. Each mole is started with a `-Dmole.video-url=ws://127.0.0.1:8765/video/<tile id>` and shows the colours it receives. A mole that can't keep up skips frames, without holding up the others. When the controller stops (Ctrl-C), the moles' connections close, and so do the moles. Nothing in molecam is a target.
 
@@ -120,10 +122,12 @@ With `--no-distributed --sparseness 20`, a fifth of the slots are empty, and the
 On macOS every AWT mole sets up its own Metal pipeline, GPU command queues and back buffer, however little it draws, and hundreds of them have crashed a Mac's GPU. So molecam runs moles that draw with something else: `ffm` moles by default, on macOS and Linux, where they have been built; otherwise AWT ones, and it says why. Choose with `--toolkit` (or `moles.toolkit`):
 
 - `awt`: the full mole, and the only one that plays the games, so they always use it.
+- `swing`: a Swing `JFrame`. Swing draws through AWT, so on macOS this is still an AWT mole underneath, with its Metal pipeline; it is here to show what the lightweight components on top add.
+- `javafx`: a JavaFX `Stage`, filled with the scene's background colour. JavaFX has its own scene graph and renderer (Prism: Metal on macOS, OpenGL ES 2 or its software pipeline on Linux) and its own native libraries, and no way to ask for a window that never takes the keyboard focus, so a JavaFX mole takes focus when it opens (after clicking on the terminal again, Ctrl-C still works). JVM JavaFX moles on macOS must *not* be started with `-XstartOnFirstThread`, which the controller knows.
 - `swt`: an SWT window, which AppKit (macOS) or GTK (Linux) fills with its background colour.
 - `ffm` (molecam's default): no toolkit. The mole makes an `NSWindow` (macOS) or X11 window (Linux) itself, through FFM, and changes its background colour; AppKit or the X server does the drawing. On macOS it never touches Metal itself.
 
-These moles show molecam's colours and nothing else: no times, no clicks, no other games. Build them with the rest (`./mvnw package -Dnative`), or on their own with `./mvnw package -pl mole-swt,mole-ffm -am -Dnative`. JVM ones on macOS need the process's first thread, and the controller starts them with `-XstartOnFirstThread`.
+These moles show molecam's colours and nothing else: no times, no clicks, no other games. Build them with the rest (`./mvnw package -Dnative`), or on their own with `./mvnw package -pl mole-swt,mole-swing,mole-javafx,mole-ffm -am -Dnative`. JVM SWT and FFM moles on macOS need the process's first thread, and the controller starts them with `-XstartOnFirstThread`; AWT, Swing and JavaFX start their own.
 
 `scripts/CompareToolkits.java` runs molecam with each toolkit in turn, on ffmpeg's test picture rather than the webcam, and measures what the moles cost: how long they took to come up, how much less memory the system had while the video played (per mole), the moles' own memory and CPU, the window server's memory and CPU, and on macOS the GPU's memory and how busy it was (from `ioreg`), and `footprint` for a few moles. Run it from the repository root, after a build:
 
@@ -151,6 +155,19 @@ Results on an Apple Silicon Mac with 52 GB, 64 native moles and 20 s of video ea
 | GPU busy | 76% | 1% | 0% | 43–44% |
 | Window server CPU | 46% | 15% | 15–17% | 27–31% |
 | Moles' CPU, all 64 | 49% | 14% | 17–18% | 14–15% |
+
+Results on a 10-core Linux box (aarch64, 18 GB) with Xvfb and the Openbox window manager, so no GPU: 32 moles and 15 s of video each, the median of 3 runs for native moles and 2 for JVM ones. Without a window manager, AWT and Swing moles can take exactly 5 s to come up (their window waits for one that never answers), so leave Xvfb on its own out of it. Swing and JavaFX are not on the Mac table above; run `scripts/CompareToolkits.java` there for them.
+
+| | AWT | Swing | JavaFX | SWT | FFM |
+|---|---|---|---|---|---|
+| Native: moles up in | 0.18 s | 0.18 s | 0.41 s | 0.29 s | 0.07 s |
+| Native: memory per mole (system) | 9.5 MB | 9.8 MB | 28 MB | 15 MB | 8.2 MB |
+| Native: mole RSS | 51 MB | 54 MB | 120 MB | 56 MB | 26 MB |
+| Native: moles' CPU, all 32 | 24% | 24% | 44% | 105% | 26% |
+| JVM: memory per mole (system) | 82.5 MB | 86 MB | 112 MB | 91 MB | 81 MB |
+| JVM: mole RSS | 100 MB | 104 MB | 184 MB | 129 MB | 97 MB |
+
+Swing costs what AWT does, as it draws through it. A JavaFX mole costs about three times as much memory as an AWT one when native, and a little over a third more on the JVM, as it brings its own renderer and libraries (a software pipeline here; on a Mac, Metal). SWT's CPU is GTK keeping up with Openbox, so it doesn't say what it would cost on a Mac. None of this says anything about the GPU memory that dominates on macOS.
 
 Nearly all of an AWT mole's cost is GPU memory: each one sets up its own Metal pipeline. Shadows cost GPU time and WindowServer CPU, but little memory. GPU memory is system-wide, so other apps move it by a few hundred MB.
 

@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Compares how heavy molecam's moles are with each toolkit (AWT, SWT, FFM): runs the controller with each in turn,
+ * Compares how heavy molecam's moles are with each toolkit (AWT, Swing, JavaFX, SWT, FFM): runs the controller with each in turn,
  * on a test video, and measures what the moles cost the machine.
  * <p>
  * Run it from the repository root, after building the controller and the moles to compare, for example:
@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
  * </pre>
  *
  * Options: {@code --count N} moles (default 64; more than 100 needs {@code --force}), {@code --mode native|jvm}
- * (default native), {@code --toolkits awt,swt,ffm}, {@code --seconds S} of video to measure (default 20),
+ * (default native), {@code --toolkits awt,swing,javafx,swt,ffm}, {@code --seconds S} of video to measure (default 20),
  * {@code --rounds R} (default 1), {@code --screen-width W --screen-height H} (default 1920x1080).
  * <p>
  * A toolkit can carry variants after {@code +} signs, to compare ways of making tiles look like separate windows:
@@ -73,7 +73,7 @@ public class CompareToolkits {
         Map<String, String> options = options(args);
         int count = Integer.parseInt(options.getOrDefault("count", "64"));
         String mode = options.getOrDefault("mode", "native").toLowerCase(Locale.ROOT);
-        List<String> toolkits = List.of(options.getOrDefault("toolkits", "awt,swt,ffm").toLowerCase(Locale.ROOT)
+        List<String> toolkits = List.of(options.getOrDefault("toolkits", "awt,swing,javafx,swt,ffm").toLowerCase(Locale.ROOT)
                 .split(","));
         int seconds = Integer.parseInt(options.getOrDefault("seconds", "20"));
         int rounds = Integer.parseInt(options.getOrDefault("rounds", "1"));
@@ -81,8 +81,8 @@ public class CompareToolkits {
         String screenHeight = options.getOrDefault("screen-height", "1080");
         for (String toolkit : toolkits) {
             String[] parts = toolkit.split("\\+");
-            if (!List.of("awt", "swt", "ffm").contains(parts[0])) {
-                throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swt or ffm");
+            if (!List.of("awt", "swing", "javafx", "swt", "ffm").contains(parts[0])) {
+                throw new IllegalArgumentException("Unknown toolkit " + parts[0] + "; use awt, swing, javafx, swt or ffm");
             }
             for (String variant : List.of(parts).subList(1, parts.length)) {
                 if (!variant.equals("shadow") && !variant.equals("wobble")
