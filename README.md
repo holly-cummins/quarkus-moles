@@ -1,4 +1,4 @@
-# Quarkus whack-a-mole
+# Quarkus moles
 
 A demo of Quarkus start-up speed: a controller launches a fleet of mole windows that tile the screen.
 

@@ -107,7 +107,7 @@ molecam uses a lighter FFM mole by default, which calls the OS's window API dire
 
 *Say:* TODO. Callbacks to the opening claim; what the audience should take away; where the code is.
 
-- Repository: https://github.com/holly-cummins/quarkus-whack-a-mole-game
+- Repository: https://github.com/holly-cummins/quarkus-moles
 - TODO: slides, links, the question you want them to leave with
 
 ## Questions you may get
