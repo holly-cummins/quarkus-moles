@@ -233,7 +233,11 @@ final class AppKitWindow implements NativeWindow {
             // Arguments 0 and 1 are the receiver and the selector; the invocation copies the point
             sendArgument.invokeExact(invocation, setArgument, point, 2L);
             sendVoid.invokeExact(invocation, retainArguments);
-            sendOnMainThread.invokeExact(invocation, performOnMainThread, invoke, MemorySegment.NULL, false);
+            // Waits for the first thread to make the move. A hundred windows moving thirty times a second is more than
+            // the window server keeps up with, and without the wait the moves queue up unbounded, so the windows lag
+            // further and further behind and look frozen. Waiting keeps one move in flight for each mole, and the
+            // next one is worked out after, from where the ripple is by then
+            sendOnMainThread.invokeExact(invocation, performOnMainThread, invoke, MemorySegment.NULL, true);
             poolPop.invokeExact(pool);
         } catch (Throwable e) {
             throw failed(e);

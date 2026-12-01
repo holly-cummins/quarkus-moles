@@ -39,6 +39,7 @@ public final class RippleNode {
     private volatile double[] pointer;
     private int shownX;
     private int shownY;
+    private boolean failureSaid;
 
     /**
      * Starts the node, reading its settings from the mole's {@code mole.ripple-*} system properties, if the controller
@@ -129,7 +130,13 @@ public final class RippleNode {
                 if (x != shownX || y != shownY) {
                     shownX = x;
                     shownY = y;
-                    mover.accept(x, y);
+                    try {
+                        mover.accept(x, y);
+                    } catch (RuntimeException e) {
+                        // A window that wouldn't move once must not end the ripple: a node that dies leaves its
+                        // neighbours to take it for at rest, and the ripple stops there
+                        failed(e);
+                    }
                 }
                 boolean wasActive = active;
                 active = at != null || !spring.atRest() || !neighboursStill;
@@ -140,6 +147,14 @@ public final class RippleNode {
             }
         } catch (IOException e) {
             System.err.println("This mole stopped rippling: " + e);
+        }
+    }
+
+    /** Says, the first time only, that moving the window failed; the node carries on. */
+    private void failed(RuntimeException e) {
+        if (!failureSaid) {
+            failureSaid = true;
+            System.err.println("This mole's window failed to move, and will keep trying: " + e);
         }
     }
 

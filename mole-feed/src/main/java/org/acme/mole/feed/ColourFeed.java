@@ -83,15 +83,21 @@ public final class ColourFeed {
                     filled += size;
                 }
                 if (last) {
-                    if (filled == 3) {
-                        onColour.accept((message[2] & 0xff) << 16 | (message[1] & 0xff) << 8 | message[0] & 0xff);
-                    } else if (filled == 4) {
-                        onOffset.accept((short) (message[0] << 8 | message[1] & 0xff),
-                                (short) (message[2] << 8 | message[3] & 0xff));
-                    } else if (filled == 5 && message[0] == 'P' && node != null) {
-                        short x = (short) (message[1] << 8 | message[2] & 0xff);
-                        short y = (short) (message[3] << 8 | message[4] & 0xff);
-                        node.pointer(x == POINTER_GONE && y == POINTER_GONE ? null : new double[] { x, y });
+                    try {
+                        if (filled == 3) {
+                            onColour.accept((message[2] & 0xff) << 16 | (message[1] & 0xff) << 8 | message[0] & 0xff);
+                        } else if (filled == 4) {
+                            onOffset.accept((short) (message[0] << 8 | message[1] & 0xff),
+                                    (short) (message[2] << 8 | message[3] & 0xff));
+                        } else if (filled == 5 && message[0] == 'P' && node != null) {
+                            short x = (short) (message[1] << 8 | message[2] & 0xff);
+                            short y = (short) (message[3] << 8 | message[4] & 0xff);
+                            node.pointer(x == POINTER_GONE && y == POINTER_GONE ? null : new double[] { x, y });
+                        }
+                    } catch (RuntimeException e) {
+                        // Whatever went wrong with this message, ask for the next: a websocket that isn't asked
+                        // stops delivering, and the mole would freeze for good
+                        System.err.println("This mole couldn't act on a message from the controller: " + e);
                     }
                     filled = 0;
                 }

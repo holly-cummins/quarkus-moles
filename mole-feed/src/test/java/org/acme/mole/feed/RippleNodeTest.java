@@ -71,6 +71,24 @@ class RippleNodeTest {
     }
 
     @Test
+    void aWindowThatWontMoveDoesNotEndTheNode() throws Exception {
+        Spring.Tuning tuning = new Spring.Tuning(TILE, 300, 0.8, 4);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        RippleNode node = new RippleNode(new Spring(tuning, TILE / 2, TILE / 2), basePort, 0, SIZE, SIZE, (dx, dy) -> {
+            calls.incrementAndGet();
+            throw new IllegalStateException("no window");
+        });
+        nodes.add(node);
+        Thread thread = Thread.ofPlatform().daemon().start(node::runForTest);
+        node.pointer(new double[] { 80, 50 });
+        Thread.sleep(300);
+        node.pointer(new double[] { 20, 50 });
+        Thread.sleep(300);
+        assertTrue(thread.isAlive(), "the node's thread ended");
+        assertTrue(calls.get() > 1, "the node stopped trying to move its window");
+    }
+
+    @Test
     void thePushTravelsFromMoleToMoleAndDiesAway() throws Exception {
         start();
         // Just right of the middle of the left column's middle tile: it runs left
