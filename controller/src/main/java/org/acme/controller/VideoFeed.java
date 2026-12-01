@@ -77,7 +77,7 @@ public class VideoFeed {
     /** The width and height of the area the grid covers: the tiles and the gaps between them. */
     public static int[] videoSize(Grid grid) {
         return new int[] { grid.columns() * grid.tileWidth() + (grid.columns() - 1) * grid.gap(),
-                grid.rows() * grid.tileHeight() + (grid.rows() - 1) * grid.gap() };
+                grid.rows() * grid.tileHeight() + (grid.rows() - 1) * grid.verticalGap() };
     }
 
     /** The URL a mole shows tile {@code id}'s video from. */

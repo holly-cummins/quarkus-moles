@@ -21,9 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -35,7 +32,11 @@ import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.acme.mole.feed.Area;
 import org.acme.mole.feed.ColourFeed;
+import org.acme.mole.feed.EntranceConfig;
+import org.acme.mole.feed.GameLayout;
+import org.acme.mole.feed.QuarkusStartup;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
@@ -58,9 +59,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class MoleWindow {
 
     private static final Color BACKGROUND = new Color(ColourFeed.BACKGROUND);
-    private static final Color TEXT = new Color(0xFF, 0xF4, 0xE0);
-    private static final String QUARKUS_CAPTION = "Quarkus started in";
-    private static final String PAINT_CAPTION = "window painted in";
+    private static final Color TEXT = new Color(GameLayout.TEXT);
     static final String READY = "mole-ready";
 
     public enum Role {
@@ -149,7 +148,7 @@ public class MoleWindow {
     private Frame frame;
     private Canvas canvas;
     private OptionalDouble quarkusMillis = OptionalDouble.empty();
-    private List<String[]> lines;
+    private List<GameLayout.Line> lines;
     private Font timeFont;
     private Font captionFont;
     /** The picture at the top of the window: a mole for a target, the Quarkus logo for the rest. */
@@ -266,10 +265,7 @@ public class MoleWindow {
     private void paint(Graphics2D g) {
         if (lines == null) {
             // Measure first, so the time doesn't include the font sizing below
-            String paintTime = formatMillis(millisSinceLaunch());
-            lines = new ArrayList<>();
-            quarkusMillis.ifPresent(millis -> lines.add(new String[] { QUARKUS_CAPTION, formatMillis(millis) }));
-            lines.add(new String[] { PAINT_CAPTION, paintTime });
+            lines = GameLayout.lines(quarkusMillis, GameLayout.millisSinceLaunch(spawnedAtMicros));
             // Once this paint is done and sent to the window system; invokeLater runs after the current event
             EventQueue.invokeLater(() -> {
                 Toolkit.getDefaultToolkit().sync();
@@ -309,20 +305,23 @@ public class MoleWindow {
         }
         if (timeFont == null) {
             // Each line is a caption above a time; give the times most of the height
-            int lineHeight = area.height / lines.size();
-            String widestTime = lines.stream().map(line -> line[1]).reduce((a, b) -> a.length() >= b.length() ? a : b).get();
-            timeFont = Text.fit(g, widestTime, area.width * 8 / 10, lineHeight * 6 / 10, Font.PLAIN);
-            captionFont = Text.fit(g, QUARKUS_CAPTION, area.width * 8 / 10, lineHeight * 3 / 10, Font.PLAIN);
+            Area text = new Area(area.x, area.y, area.width, area.height);
+            Area timeSize = GameLayout.timeSize(text, lines.size());
+            Area captionSize = GameLayout.captionSize(text, lines.size());
+            timeFont = Text.fit(g, GameLayout.widest(lines), timeSize.width(), timeSize.height(), Font.PLAIN);
+            captionFont = Text.fit(g, GameLayout.QUARKUS_CAPTION, captionSize.width(), captionSize.height(),
+                    Font.PLAIN);
         }
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setColor(TEXT);
         int captionHeight = g.getFontMetrics(captionFont).getHeight();
         int timeHeight = g.getFontMetrics(timeFont).getHeight();
 
-        int y = area.y + (area.height - lines.size() * (captionHeight + timeHeight)) / 2;
-        for (String[] line : lines) {
-            y = Text.drawCentred(g, line[0], captionFont, area, y);
-            y = Text.drawCentred(g, line[1], timeFont, area, y);
+        int y = GameLayout.firstLineTop(new Area(area.x, area.y, area.width, area.height), lines.size(), captionHeight,
+                timeHeight);
+        for (GameLayout.Line line : lines) {
+            y = Text.drawCentred(g, line.caption(), captionFont, area, y);
+            y = Text.drawCentred(g, line.time(), timeFont, area, y);
         }
     }
 
@@ -331,32 +330,11 @@ public class MoleWindow {
      * below it for the text.
      */
     private Rectangle drawPicture(Graphics2D g, Rectangle area) {
-        double maxWidth = area.width * 8 / 10.0;
-        double maxHeight = area.height * 55 / 100.0;
-        int imageWidth = Math.max(1, picture.getWidth(canvas));
-        int imageHeight = Math.max(1, picture.getHeight(canvas));
-        double scale = Math.min(maxWidth / imageWidth, maxHeight / imageHeight);
-        int width = (int) Math.round(imageWidth * scale);
-        int height = (int) Math.round(imageHeight * scale);
-        int margin = area.height / 20;
+        Area window = new Area(area.x, area.y, area.width, area.height);
+        Area spot = GameLayout.picture(window, picture.getWidth(canvas), picture.getHeight(canvas));
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(picture, area.x + (area.width - width) / 2, area.y + margin, width, height, canvas);
-        int used = margin + height;
-        return new Rectangle(area.x, area.y + used, area.width, area.height - used);
-    }
-
-    private static String formatMillis(double millis) {
-        return String.format("%.1f ms", millis);
-    }
-
-    private double millisSinceLaunch() {
-        long now = micros(Instant.now());
-        long launched = spawnedAtMicros.orElseGet(
-                () -> ProcessHandle.current().info().startInstant().map(MoleWindow::micros).orElse(now));
-        return (now - launched) / 1000.0;
-    }
-
-    private static long micros(Instant instant) {
-        return ChronoUnit.MICROS.between(Instant.EPOCH, instant);
+        g.drawImage(picture, spot.x(), spot.y(), spot.width(), spot.height(), canvas);
+        Area below = GameLayout.belowPicture(window, spot);
+        return new Rectangle(below.x(), below.y(), below.width(), below.height());
     }
 }

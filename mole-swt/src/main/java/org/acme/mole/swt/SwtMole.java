@@ -16,7 +16,8 @@ import org.eclipse.swt.widgets.Shell;
 /**
  * A molecam mole drawn with SWT, to compare with the AWT mole: one window that shows a single colour from the
  * controller's video feed. It does nothing else: no times, no logo, no clicks. It takes the same
- * {@code -Dmole.*} settings as the AWT mole, and ignores the ones it has no use for.
+ * {@code -Dmole.*} settings as the AWT mole, and ignores the ones it has no use for. Without a video feed it does
+ * nothing at all: {@link SwtGameMole} plays the games.
  * <p>
  * SWT draws with the platform's own widgets: on macOS an AppKit window that AppKit fills with the background colour,
  * with no Metal pipeline of Java's own; on Linux a GTK window. The window closes, and the mole exits, when the
@@ -49,6 +50,10 @@ public class SwtMole {
 
     /** On the user interface thread, the process's first on macOS, once Quarkus has started. */
     void open(@Observes SwtStartupEvent event) {
+        if (videoUrl.isEmpty()) {
+            // Not molecam: SwtGameMole plays the games
+            return;
+        }
         Display display = event.display();
         // ON_TOP: float above other apps' windows. NO_FOCUS: don't take keyboard focus from whatever the user is doing.
         shell = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | (borderless ? SWT.NO_TRIM : SWT.SHELL_TRIM));

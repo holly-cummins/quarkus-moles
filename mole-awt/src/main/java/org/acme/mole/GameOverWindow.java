@@ -12,6 +12,9 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Window;
 
+import org.acme.mole.feed.Area;
+import org.acme.mole.feed.GameOverLayout;
+
 /**
  * The end of mole apocalypse: GAME OVER and the player's score, which stay up until the controller is stopped.
  * <p>
@@ -23,10 +26,10 @@ import java.awt.Window;
  */
 final class GameOverWindow {
 
-    private static final Color BACKGROUND = new Color(0x1C, 0x10, 0x08);
-    private static final Color HEADLINE = new Color(0xFF, 0x3B, 0x30);
-    private static final Color TEXT = new Color(0xFF, 0xF4, 0xE0);
-    private static final String TITLE = "GAME OVER";
+    private static final Color BACKGROUND = new Color(GameOverLayout.BACKGROUND);
+    private static final Color HEADLINE = new Color(GameOverLayout.HEADLINE);
+    private static final Color TEXT = new Color(GameOverLayout.TEXT);
+    private static final String TITLE = GameOverLayout.TITLE;
 
     private final Frame overlay;
     private final Window card;
@@ -49,16 +52,15 @@ final class GameOverWindow {
         overlay.setBounds(screen);
         GraphicsDevice device = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
         if (device.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.TRANSLUCENT)) {
-            overlay.setOpacity(Math.clamp(overlayOpacity, 0, 100) / 100f);
+            overlay.setOpacity(GameOverLayout.opacity(overlayOpacity) / 100f);
         }
 
         card = new Window(overlay);
         card.setAlwaysOnTop(true);
         card.setFocusableWindowState(false);
         card.setBackground(BACKGROUND);
-        int width = screen.width * 70 / 100;
-        int height = screen.height * 40 / 100;
-        card.setBounds(screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) / 2, width, height);
+        Area cardArea = GameOverLayout.card(new Area(screen.x, screen.y, screen.width, screen.height));
+        card.setBounds(cardArea.x(), cardArea.y(), cardArea.width(), cardArea.height());
         card.add(new Canvas() {
             @Override
             public void paint(Graphics g) {
@@ -76,8 +78,11 @@ final class GameOverWindow {
 
     private void paint(Graphics2D g, Rectangle area) {
         if (titleFont == null) {
-            titleFont = Text.fit(g, TITLE, area.width * 90 / 100, area.height * 55 / 100, Font.BOLD);
-            scoreFont = Text.fit(g, score, area.width * 85 / 100, area.height * 16 / 100, Font.PLAIN);
+            Area card = new Area(area.x, area.y, area.width, area.height);
+            Area titleSize = GameOverLayout.titleSize(card);
+            Area scoreSize = GameOverLayout.scoreSize(card);
+            titleFont = Text.fit(g, TITLE, titleSize.width(), titleSize.height(), Font.BOLD);
+            scoreFont = Text.fit(g, score, scoreSize.width(), scoreSize.height(), Font.PLAIN);
         }
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         int titleHeight = g.getFontMetrics(titleFont).getHeight();

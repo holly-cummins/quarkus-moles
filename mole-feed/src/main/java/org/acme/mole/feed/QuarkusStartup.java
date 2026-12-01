@@ -1,4 +1,4 @@
-package org.acme.mole;
+package org.acme.mole.feed;
 
 import java.lang.reflect.Field;
 import java.util.OptionalDouble;
@@ -14,7 +14,7 @@ import org.jboss.logging.Logger;
  * If a Quarkus upgrade moves it, this returns empty and the mole shows only its own paint timing.
  */
 @RegisterForReflection(classNames = "io.quarkus.bootstrap.runner.Timing", fields = true, methods = false)
-final class QuarkusStartup {
+public final class QuarkusStartup {
 
     private static final Logger LOG = Logger.getLogger(QuarkusStartup.class);
 
@@ -22,7 +22,7 @@ final class QuarkusStartup {
     }
 
     /** Milliseconds since Quarkus started booting, measured the same way as its "started in" log line. */
-    static OptionalDouble millisSinceBoot() {
+    public static OptionalDouble millisSinceBoot() {
         try {
             Class<?> timing = Class.forName("io.quarkus.bootstrap.runner.Timing");
             Field main = timing.getDeclaredField("main");

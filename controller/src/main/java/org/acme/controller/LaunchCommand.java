@@ -171,7 +171,8 @@ public class LaunchCommand implements Runnable {
             if (fillPercent < 1 || fillPercent > 100) {
                 throw new IllegalArgumentException("--fill is a percentage of the screen, from 1 to 100, not " + fillPercent);
             }
-            grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap(), fillPercent);
+            grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap(),
+                    gap != null ? gap : config.verticalGap().orElse(config.gap()), fillPercent);
             board = new Board(grid.tiles(), emptyPercent, game.placement());
             if (game.showsVideo()) {
                 int[] size = VideoFeed.videoSize(grid);

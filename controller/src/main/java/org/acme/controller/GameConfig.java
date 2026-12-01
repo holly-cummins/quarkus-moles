@@ -48,6 +48,9 @@ public interface GameConfig {
     @WithDefault("20")
     int gap();
 
+    /** Pixels between rows, if that should differ from the gap between columns. {@code --gap} overrides it. */
+    Optional<Integer> verticalGap();
+
     /**
      * How much of its tile each mole's window fills, as a percentage of each side, centred on the tile;
      * {@code --window-size} overrides it. Smaller windows stand apart like pixels.
@@ -106,7 +109,7 @@ public interface GameConfig {
     int ripplePort();
 
     /**
-     * What the moles draw with; only AWT moles play the games. If unset, the games use AWT and molecam uses FFM, the
+     * What the moles draw with; AWT and SWT moles play the games. If unset, the games use AWT and molecam uses FFM, the
      * lightest mole, where it has been built and runs (see {@link Toolkit#defaultFor}).
      */
     Optional<Toolkit> toolkit();

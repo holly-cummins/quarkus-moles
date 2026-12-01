@@ -5,8 +5,8 @@ import java.nio.file.Path;
 import java.util.Locale;
 
 /**
- * What a mole draws its window with. AWT is the full mole, for every game. The others are cut-down moles for
- * comparing how heavy each way of making a window is: they only show molecam's colours, and are built by their own
+ * What a mole draws its window with. AWT and SWT play every game. FFM is a cut-down mole for comparing how heavy a
+ * window can be: it only shows molecam's colours. Each is built by its own
  * modules ({@code ./mvnw package -pl mole-swt -am}, and likewise for mole-ffm, with {@code -Dnative} for native ones).
  */
 public enum Toolkit {
@@ -42,7 +42,7 @@ public enum Toolkit {
     }
 
     /**
-     * The toolkit to use when none is chosen: AWT for the games, which only AWT moles can play, and FFM for molecam,
+     * The toolkit to use when none is chosen: AWT for the games, which FFM moles can't play, and FFM for molecam,
      * whose moles cost a fraction of an AWT one (an AWT mole on macOS sets up its own Metal pipeline), so many more
      * fit. Molecam falls back to AWT where there is no FFM mole to run: on systems other than macOS and Linux, if it
      * hasn't been built, and for Leyden, which only AWT moles have.
@@ -75,9 +75,9 @@ public enum Toolkit {
     record Choice(Toolkit toolkit, String why) {
     }
 
-    /** Whether the mole can only show molecam's colours. */
+    /** Whether the mole can only show molecam's colours, and can't play the games. */
     boolean onlyColours() {
-        return this != AWT;
+        return this == FFM;
     }
 
     /**

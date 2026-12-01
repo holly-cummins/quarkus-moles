@@ -6,7 +6,7 @@
         <artifactId>quarkus-moles-parent</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
-    <!-- What the toolkit comparison moles (mole-swt and mole-ffm) share: reading molecam's colours from the controller, and the distributed ripple -->
+    <!-- What the moles share: reading molecam's colours from the controller, the distributed ripple, and how the games look -->
     <artifactId>mole-feed</artifactId>
 
     <properties>
@@ -15,6 +15,12 @@
     </properties>
 
     <dependencies>
+        <!-- The games' shared parts read Quarkus's config and start time. A mole that uses them has Quarkus; the ones that don't never load them. -->
+        <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

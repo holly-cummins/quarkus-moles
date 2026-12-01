@@ -26,6 +26,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- The games' pictures are the AWT mole's, not copies of them -->
+            <resource>
+                <directory>../mole-awt/src/main/resources</directory>
+                <includes>
+                    <include>mole.png</include>
+                    <include>quarkus-hand-drawn.png</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>${quarkus.platform.group-id}</groupId>

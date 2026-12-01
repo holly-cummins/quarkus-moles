@@ -1,6 +1,7 @@
 package org.acme.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -51,7 +52,7 @@ class LaunchCommandTest {
 
     @Test
     @Launch(value = { "launch", "--dry-run", "--ffm" }, exitCode = 2)
-    void otherToolkitsOnlyShowMolecamsColours(LaunchResult result) {
+    void ffmMolesOnlyShowMolecamsColours(LaunchResult result) {
         assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
                 result.getErrorOutput());
     }
@@ -102,10 +103,11 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch(value = { "launch", "--dry-run", "--swt" }, exitCode = 2)
-    void onlyAwtMolesPlayWhackAMole(LaunchResult result) {
-        assertTrue(result.getErrorOutput().contains("SWT moles can only show molecam's colours"),
-                result.getErrorOutput());
+    @Launch({ "launch", "--dry-run", "--jvm", "--swt", "--screen-width", "1000", "--screen-height", "800" })
+    void swtMolesPlayWhackAMole(LaunchResult result) {
+        List<String> moles = moleCommands(result);
+        assertFalse(moles.isEmpty(), result.getOutput());
+        assertTrue(moles.getFirst().endsWith(" -jar mole-swt/target/quarkus-app/quarkus-run.jar"), moles.getFirst());
     }
 
     @Test

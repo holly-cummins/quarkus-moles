@@ -76,4 +76,18 @@ class GridTest {
         assertEquals(480, grid.left());
         assertEquals(270, grid.top());
     }
+
+    @Test
+    void rowsCanBeFurtherApartThanColumns() {
+        Grid grid = Grid.fit(12, 1920, 1080, 1920.0 / 1080, 20, 40, 100);
+        assertEquals(20, grid.gap());
+        assertEquals(40, grid.verticalGap());
+        List<Tile> tiles = grid.tiles();
+        Tile first = tiles.getFirst();
+        assertEquals(grid.tileWidth() + 20, tiles.get(1).x() - first.x());
+        assertEquals(grid.tileHeight() + 40, tiles.get(grid.columns()).y() - first.y());
+        assertTrue(first.y() >= 40);
+        Tile last = tiles.getLast();
+        assertTrue(last.y() + last.height() <= 1080 - 40);
+    }
 }

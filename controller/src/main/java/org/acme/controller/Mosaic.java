@@ -142,7 +142,7 @@ final class Mosaic implements Motion {
             return false;
         }
         double right = grid.left() + grid.columns() * (grid.tileWidth() + grid.gap()) - grid.gap();
-        double bottom = grid.top() + grid.rows() * (grid.tileHeight() + grid.gap()) - grid.gap();
+        double bottom = grid.top() + grid.rows() * (grid.tileHeight() + grid.verticalGap()) - grid.verticalGap();
         return at[0] >= grid.left() && at[0] < right && at[1] >= grid.top() && at[1] < bottom;
     }
 

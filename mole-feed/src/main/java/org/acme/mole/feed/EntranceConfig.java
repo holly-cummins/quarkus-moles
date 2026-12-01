@@ -1,4 +1,4 @@
-package org.acme.mole;
+package org.acme.mole.feed;
 
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;

@@ -72,7 +72,7 @@ public class MoleLauncher {
     private final List<String> profiles;
 
     /**
-     * @param toolkit what the moles draw with; all but AWT can only show molecam's colours
+     * @param toolkit what the moles draw with; FFM can only show molecam's colours
      * @param windowSize how much of its tile a mole's window fills, as a percentage of each side, centred on the tile
      * @param videoPort the port of the controller's feed, if the moles connect to it, or -1
      * @param video     whether the moles show molecam's colours from the feed, rather than playing a game and taking

@@ -5,10 +5,10 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Rectangle;
 
+import org.acme.mole.feed.GameLayout;
+
 /** Sizing and placing text in a window. */
 final class Text {
-
-    private static final int MIN_SIZE = 6;
 
     private Text() {
     }
@@ -20,19 +20,10 @@ final class Text {
      * @param style {@link Font#PLAIN} or {@link Font#BOLD}
      */
     static Font fit(Graphics g, String text, int maxWidth, int maxHeight, int style) {
-        // Text grows with its point size, so binary search for the largest size that fits
-        int low = MIN_SIZE;
-        int high = Math.max(maxHeight, MIN_SIZE);
-        while (low < high) {
-            int size = (low + high + 1) / 2;
+        return new Font(Font.SANS_SERIF, style, GameLayout.largestFit(maxHeight, size -> {
             FontMetrics metrics = g.getFontMetrics(new Font(Font.SANS_SERIF, style, size));
-            if (metrics.stringWidth(text) <= maxWidth && metrics.getHeight() <= maxHeight) {
-                low = size;
-            } else {
-                high = size - 1;
-            }
-        }
-        return new Font(Font.SANS_SERIF, style, low);
+            return metrics.stringWidth(text) <= maxWidth && metrics.getHeight() <= maxHeight;
+        }));
     }
 
     /** Draws the text horizontally centred at the given height, and returns the height below it. */
