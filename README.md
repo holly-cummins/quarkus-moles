@@ -64,6 +64,46 @@ Quarkus comes from the core `io.quarkus:quarkus-bom` 4.0.0, as `quarkus-desktop-
 
 `scripts/smoke-test.sh` checks a native build end to end: the native controller launches a grid of native moles, every window must appear, a mole that closes must be replaced, and stopping the controller must close them. It needs an X display and `xwininfo`; on a headless Linux box, run it as `xvfb-run scripts/smoke-test.sh`.
 
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph OS["Operating system"]
+        SCREEN["Main screen size"]
+        POINTER["Mouse pointer"]
+        CAMERA["Webcam (molecam only)"]
+    end
+
+    subgraph CONTROLLER["Controller: one process, a picocli CLI"]
+        FLEET["Grid, Board, Fleet, Spawner<br/>work out the tiles, launch moles,<br/>replace the ones that close"]
+        RIPPLE["Ripple, or PointerRelay<br/>when the moles do the ripple themselves"]
+        FEED["VideoFeed<br/>websocket server on 127.0.0.1:8765"]
+        FFMPEG["ffmpeg child process<br/>one pixel per mole"]
+    end
+
+    subgraph MOLES["Moles: one process per tile, each a Quarkus app with one window"]
+        MOLE1["Mole 0"]
+        MOLE2["Mole 1"]
+        MOLEN["Mole N"]
+    end
+
+    SCREEN -->|"grid size"| FLEET
+    POINTER -->|"polled 30 times a second"| RIPPLE
+    CAMERA --> FFMPEG
+    FFMPEG -->|"raw frames"| FEED
+    RIPPLE -->|"window offsets, or the pointer's position"| FEED
+    FLEET -->|"starts each mole with -Dmole.x, y, width, height"| MOLES
+    MOLES -->|"prints mole-ready once its window has painted"| FLEET
+    FEED -->|"websocket /video/ID: a colour, and where to put the window"| MOLES
+    MOLE1 <-->|"UDP, port 20000 + slot: ripple to the four neighbours"| MOLE2
+    MOLE2 <-->|"UDP"| MOLEN
+```
+
+- **The controller** works out the grid from the screen's size, starts one mole process per tile, and replaces moles as they close (though not one that crashes within a second of launch, so a broken build doesn't relaunch forever). In the games it is also the game: which mole is the target, and when the screen is full.
+- **A mole** is a Quarkus app with one window. Its place and size come from system properties, so it can paint before it has talked to anyone, and it prints `mole-ready` once it has. The AWT mole (`mole`) plays the games; the SWT and FFM moles (`mole-swt`, `mole-ffm`) only show molecam's colours. They share `mole-feed`, which reads the controller's feed and runs the distributed ripple.
+- **The feed** is a websocket per mole, on `127.0.0.1` only. In molecam it carries the mole's colour, three bytes a frame, from ffmpeg's one-pixel-per-mole picture; in every game it carries window offsets, so a mole knows where its window goes when the pointer chases it.
+- **The ripple** is worked out by the controller (`--no-distributed`), or by the moles, which pass it on to their four neighbours by UDP on this machine, and the controller only says where the pointer is. When the controller stops, the websockets close, and so do the moles.
+
 ## The three modes
 
 The moles run in three modes, each a different story about start-up speed. They all use the same controller, from the repository root; `--mode NATIVE`, `JVM` or `LEYDEN` (see [Native, JVM and Leyden](#native-jvm-and-leyden)) changes how fast the moles start, and Ctrl-C stops everything.
