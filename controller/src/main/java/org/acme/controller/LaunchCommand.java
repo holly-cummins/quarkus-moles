@@ -245,6 +245,14 @@ public class LaunchCommand implements Runnable {
             }
             fleet.stop();
         }));
+        // Escape stops everything, wherever the keyboard focus is: the moles may cover the terminal, and never take focus
+        if (EscapeWatcher.start(() -> {
+            System.out.println("Escape pressed: stopping");
+            spawner.stop();
+            fleet.stop();
+        })) {
+            System.out.println("Press Escape, or Ctrl-C, to stop");
+        }
         if (feed != null) {
             // The feed is up before the moles start, so they can connect as soon as they can
             try {

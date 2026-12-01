@@ -189,6 +189,7 @@ Stopping the controller (Ctrl-C) closes every mole it started. A mole that exits
 
 Moles float above every other window, so with enough of them, or on a small screen, they hide the terminal you started them from, and Activity Monitor too. You don't need to see the terminal to stop them:
 
+0. **Press Escape.** The controller asks the operating system whether Escape is down, so it works whichever window has the keyboard focus, and stops the controller and closes every mole. (It stops them from any app, so don't press Escape elsewhere while the moles are running.) On macOS it only works if the system lets the controller read the keyboard state; if Escape does nothing, use Ctrl-C.
 1. **Press Ctrl-C.** The moles never take keyboard focus, so unless you've clicked on one, the controller's terminal still has it, and Ctrl-C stops the controller and closes the moles.
 2. **If you've clicked on a mole,** press Cmd-Tab (Alt-Tab elsewhere) to switch back to your terminal, then Ctrl-C. Native moles aren't in the Cmd-Tab list, so the terminal is easy to find; its window stays hidden behind the moles, but it gets your keystrokes.
 3. **If that doesn't work,** open a new terminal and stop the controller: on macOS, Cmd-Space opens Spotlight, which shows above the moles, to start Terminal. Type, even if you can't see it, `pkill -f quarkus-run.jar`. The moles close once the controller has gone; if any stay, `pkill -f mole.id=` closes them, as every mole is started with a `-Dmole.id`.
