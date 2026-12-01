@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class MolecamCommandTest {
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "awt", "--screen-width", "1920",
+    @Launch({ "launch", "--dry-run", "--native", "--awt", "--screen-width", "1920",
             "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "144" })
     void tilesTheScreenWithBorderlessMoles(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
@@ -39,7 +39,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080",
+    @Launch({ "launch", "--dry-run", "--native", "--screen-width", "1920", "--screen-height", "1080",
             "--camera", "/dev/video7", "--sparseness", "0", "-n", "12", "--window-size", "100", "--fill", "100" })
     void eachMoleIsOnePixel(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
@@ -55,7 +55,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
+    @Launch({ "launch", "--dry-run", "--native", "--ffm", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
     void ffmMolesRunTheirOwnExecutable(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         assertEquals(4, moles.size(), String.join("\n", moles));
@@ -66,7 +66,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--fps", "24", "--camera", "/dev/video7", "--sparseness", "0",
+    @Launch({ "launch", "--dry-run", "--native", "--ffm", "--fps", "24", "--camera", "/dev/video7", "--sparseness", "0",
             "-n", "4" })
     void theFrameRateCanBeChosen(LaunchResult result) {
         assertTrue(ffmpeg(result).contains(",fps=24,"), ffmpeg(result));
@@ -77,7 +77,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "JVM", "--toolkit", "swt", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
+    @Launch({ "launch", "--dry-run", "--jvm", "--swt", "--camera", "/dev/video7", "--sparseness", "0", "-n", "4" })
     void jvmSwtMolesGetNativeAccess(LaunchResult result) {
         String mole = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).findFirst()
                 .orElseThrow();
@@ -86,7 +86,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+    @Launch({ "launch", "--dry-run", "--native", "--ffm", "--screen-width", "1920",
             "--screen-height", "1080", "--camera", "/dev/video7", "--sparseness", "0", "-n", "16", "--window-size", "85", "--fill", "100" })
     void windowsCanStandApart(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
@@ -95,7 +95,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+    @Launch({ "launch", "--dry-run", "--native", "--ffm", "--screen-width", "1920",
             "--screen-height", "1080", "--camera", "/dev/video7", "--no-distributed", "--sparseness", "20", "-n", "115" })
     void aFifthOfTheSlotsAreLeftForTheMolesToMoveInto(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
@@ -107,7 +107,7 @@ class MolecamCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--toolkit", "ffm", "--screen-width", "1920",
+    @Launch({ "launch", "--dry-run", "--native", "--ffm", "--screen-width", "1920",
             "--screen-height", "1080", "--camera", "/dev/video7", "-n", "144" })
     void leavesNoSlotsEmptyByDefault(LaunchResult result) {
         List<String> moles = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();

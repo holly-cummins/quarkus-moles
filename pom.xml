@@ -7,7 +7,7 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>mole</module>
+        <module>mole-awt</module>
         <module>mole-feed</module>
         <module>mole-swt</module>
         <module>mole-ffm</module>

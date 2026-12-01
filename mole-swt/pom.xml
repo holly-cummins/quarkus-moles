@@ -48,7 +48,7 @@
             </activation>
             <properties>
                 <!-- Commas are escaped because Quarkus splits this list on unescaped commas -->
-                <quarkus.native.additional-build-args>-H:NativeLinkerOption=-Wl\,-sectcreate\,__TEXT\,__info_plist\,${project.basedir}/../mole/src/main/macos/Info.plist</quarkus.native.additional-build-args>
+                <quarkus.native.additional-build-args>-H:NativeLinkerOption=-Wl\,-sectcreate\,__TEXT\,__info_plist\,${project.basedir}/../mole-awt/src/main/macos/Info.plist</quarkus.native.additional-build-args>
             </properties>
         </profile>
     </profiles>

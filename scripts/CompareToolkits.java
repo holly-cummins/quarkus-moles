@@ -152,7 +152,7 @@ public class CompareToolkits {
     }
 
     private static String missingBuild(String toolkit, String mode) {
-        String module = toolkit.equals("awt") ? "mole" : "mole-" + toolkit;
+        String module = toolkit.equals("awt") ? "mole-awt" : "mole-" + toolkit;
         Path needed = mode.equals("native") ? Path.of(module, "target", module + "-1.0.0-SNAPSHOT-runner")
                 : Path.of(module, "target", "quarkus-app", "quarkus-run.jar");
         if (Files.exists(needed)) {
@@ -214,7 +214,7 @@ public class CompareToolkits {
         Sample before = sample(List.of());
         List<String> variants = List.of(toolkit.split("\\+"));
         List<String> command = new ArrayList<>(List.of(javaExecutable(), "-Dquarkus.profile=molecam", "-jar",
-                CONTROLLER.toString(), "launch", "--mode", mode, "--toolkit", variants.getFirst(), "-n",
+                CONTROLLER.toString(), "launch", "--" + mode, "--" + variants.getFirst(), "-n",
                 Integer.toString(count), "--screen-width", screenWidth, "--screen-height", screenHeight));
         for (String option : List.of("gap", "fps")) {
             variants.stream().filter(v -> v.matches(option + "\\d+")).forEach(v -> {

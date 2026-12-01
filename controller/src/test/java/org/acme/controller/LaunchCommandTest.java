@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 class LaunchCommandTest {
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "4",
+    @Launch({ "launch", "--dry-run", "--native", "--count", "4",
             "--screen-width", "400", "--screen-height", "300", "--gap", "0", "--sparseness", "0" })
     void dryRunPrintsOneCommandPerTile(LaunchResult result) {
         var lines = moleCommands(result);
@@ -25,7 +25,23 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "4", "--wobble" })
+    @Launch({ "--dry-run", "--native", "--count", "4",
+            "--screen-width", "400", "--screen-height", "300", "--gap", "0", "--sparseness", "0" })
+    void launchIsTheDefaultCommand(LaunchResult result) {
+        assertEquals(0, result.exitCode());
+        assertEquals(4, moleCommands(result).size());
+        assertTrue(moleCommands(result).get(3).contains("-Dmole.x=200 -Dmole.y=150"), result.getOutput());
+    }
+
+    @Test
+    @Launch(value = { "launch", "--dry-run", "--native", "--jvm" }, exitCode = 2)
+    void onlyOneModeAtATime(LaunchResult result) {
+        assertTrue(result.getErrorOutput().contains("Choose one of --native, --jvm and --leyden"),
+                result.getErrorOutput());
+    }
+
+    @Test
+    @Launch({ "launch", "--dry-run", "--native", "--count", "4", "--wobble" })
     void movingMolesInAGameConnectForWhereToBe(LaunchResult result) {
         assertTrue(moleCommands(result).stream()
                 .allMatch(line -> line.contains("-Dmole.motion-url=ws://127.0.0.1:8765/video/")
@@ -34,34 +50,34 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch(value = { "launch", "--dry-run", "--toolkit", "ffm" }, exitCode = 2)
+    @Launch(value = { "launch", "--dry-run", "--ffm" }, exitCode = 2)
     void otherToolkitsOnlyShowMolecamsColours(LaunchResult result) {
         assertTrue(result.getErrorOutput().contains("FFM moles can only show molecam's colours"),
                 result.getErrorOutput());
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "12" })
+    @Launch({ "launch", "--dry-run", "--native", "--count", "12" })
     void exactlyOneMoleIsTheTarget(LaunchResult result) {
         assertEquals(1, moleCommands(result).stream().filter(line -> line.contains("-Dmole.target=true")).count());
         assertTrue(moleCommands(result).stream().allMatch(line -> line.contains("-Dmole.replacement=false")));
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "7", "--sparseness", "0" })
+    @Launch({ "launch", "--dry-run", "--native", "--count", "7", "--sparseness", "0" })
     void countIsRoundedUpToFillTheGrid(LaunchResult result) {
         assertEquals(9, moleCommands(result).size());
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "12" })
+    @Launch({ "launch", "--dry-run", "--native", "--count", "12" })
     void fifteenPercentOfSlotsStartEmpty(LaunchResult result) {
         // 15% of 12 is 1.8, which rounds to 2
         assertEquals(10, moleCommands(result).size());
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--count", "12", "--sparseness", "25" })
+    @Launch({ "launch", "--dry-run", "--native", "--count", "12", "--sparseness", "25" })
     void sparsenessLeavesSlotsEmpty(LaunchResult result) {
         assertEquals(9, moleCommands(result).size());
     }
@@ -73,12 +89,12 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode=leyden", "--count", "1" })
+    @Launch({ "launch", "--dry-run", "--leyden", "--count", "1" })
     void leydenMoleUsesTheAotCache(LaunchResult result) {
         String command = moleCommands(result).getFirst();
-        assertTrue(command.contains(" -XX:AOTCache=mole/target/quarkus-app/app.aot "), command);
+        assertTrue(command.contains(" -XX:AOTCache=mole-awt/target/quarkus-app/app.aot "), command);
         assertTrue(command.contains(" -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:-UsePerfData "), command);
-        assertTrue(command.endsWith(" -jar mole/target/quarkus-app/quarkus-run.jar"), command);
+        assertTrue(command.endsWith(" -jar mole-awt/target/quarkus-app/quarkus-run.jar"), command);
     }
 
     private static List<String> moleCommands(LaunchResult result) {
@@ -86,14 +102,14 @@ class LaunchCommandTest {
     }
 
     @Test
-    @Launch(value = { "launch", "--dry-run", "--toolkit", "swt" }, exitCode = 2)
+    @Launch(value = { "launch", "--dry-run", "--swt" }, exitCode = 2)
     void onlyAwtMolesPlayWhackAMole(LaunchResult result) {
         assertTrue(result.getErrorOutput().contains("SWT moles can only show molecam's colours"),
                 result.getErrorOutput());
     }
 
     @Test
-    @Launch({ "measure", "--mode", "NATIVE" })
+    @Launch({ "measure", "--native" })
     void measuringNeverFails(LaunchResult result) {
         // Run from the controller module, so there are no moles to measure; on a machine without a display, it says so
         assertTrue(result.getOutput().contains("[mole-footprint]"), result.getOutput());

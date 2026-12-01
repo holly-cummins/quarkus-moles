@@ -6,7 +6,7 @@
         <artifactId>quarkus-moles-parent</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
-    <artifactId>mole</artifactId>
+    <artifactId>mole-awt</artifactId>
     <packaging>quarkus</packaging>
 
     <properties>
@@ -79,7 +79,7 @@
         <profile>
             <!--
                 Leyden: build the JVM mole with an AOT cache (JDK 25+), trained by MoleTrainingIT, which needs a display.
-                ./mvnw verify -pl mole -Dleyden, then run moles with the controller's mode LEYDEN.
+                ./mvnw verify -pl mole-awt -Dleyden, then run moles with the controller's mode LEYDEN.
             -->
             <id>leyden</id>
             <activation>

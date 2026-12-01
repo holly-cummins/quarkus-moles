@@ -19,7 +19,7 @@ java -jar controller/target/quarkus-app/quarkus-run.jar
 java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch
 ```
 
-Try to destroy the moles before they fill the screen – it's hard. The `--leyden`
+Try to destroy the moles before they fill the screen – it's hard. Native moles are the hardest, because they start the fastest. Add `--leyden` or `--jvm` to slow them down and make it easier.
 
 ### Try out the MoleCam
 
@@ -33,9 +33,30 @@ java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.ja
 
 Every pixel is a process. The number of pixels is tuned to the available resources.
 
-## Command-line options 
+## Command-line options
 
-`java -jar controller/target/quarkus-app/quarkus-run.jar --help` shows all command-line options. 
+`java -jar controller/target/quarkus-app/quarkus-run.jar --help` shows all command-line options. The ones that choose which moles to run are:
+
+| Option | |
+|---|---|
+| `--native` | Native moles. The default, if they have been built. |
+| `--jvm` | Moles on the JVM. |
+| `--leyden` | Moles on the JVM with a Leyden AOT cache (AWT only; see [Leyden](#leyden)). |
+| `--awt` | Draw windows with AWT. The default for the games, and the only toolkit that plays them. |
+| `--swt` | Draw windows with SWT. Molecam only. |
+| `--ffm` | Draw windows with no toolkit: AppKit or Xlib directly. Molecam only, and its default. |
+
+Choose at most one of the modes and one of the toolkits (`measure` accepts several of each).
+
+Which game to play is a profile, set before the controller starts:
+
+| Profile | |
+|---|---|
+| (none) | Whack-a-mole |
+| `-Dquarkus.profile=apocalypse` | Mole apocalypse |
+| `-Dquarkus.profile=molecam` | Molecam |
+
+`QUARKUS_PROFILE=apocalypse` in the environment does the same.
 
 ## Under the covers
 
@@ -43,7 +64,7 @@ The repo has two main Quarkus applications:
 
 | Module | What it is |
 |---|---|
-| `mole` | One AWT window (with the Quarkiverse `quarkus-desktop-awt` extension). Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
+| `mole-awt` | One AWT window (with the Quarkiverse `quarkus-desktop-awt` extension). Its position and size come from system properties (`-Dmole.x`, `-Dmole.y`, `-Dmole.width`, `-Dmole.height`, `-Dmole.borderless`), so it paints without waiting on the network. |
 | `controller` | A picocli CLI (`moles`) that works out the tile layout and spawns one mole process per tile. |
 
 There are also two cut-down moles for comparing how heavy each way of making a window is (see [Comparing toolkits](#comparing-toolkits)). They only show molecam's colours:
@@ -55,7 +76,7 @@ There are also two cut-down moles for comparing how heavy each way of making a w
 | `mole-feed` | What those two share: reading the colours from the controller. |
 
 
-If a native mole has been built it is used automatically; add `--mode JVM` (or `LEYDEN`) to compare. Press Ctrl-C in the terminal to stop the controller, which closes every mole; if the moles cover the terminal, see [When the moles cover the screen](#when-the-moles-cover-the-screen). [DEMO.md](DEMO.md) is a script for showing all three modes in a talk.
+If a native mole has been built it is used automatically; add `--jvm` (or `--leyden`) to compare. Press Ctrl-C in the terminal to stop the controller, which closes every mole; if the moles cover the terminal, see [When the moles cover the screen](#when-the-moles-cover-the-screen). [DEMO.md](DEMO.md) is a script for showing all three modes in a talk.
 
 
 
@@ -134,19 +155,19 @@ Nearly all of an AWT mole's cost is GPU memory: each one sets up its own Metal p
 
 ## Native, JVM and Leyden
 
-If a native mole has been built, it's used automatically. Use `--mode JVM`, `--mode LEYDEN` (see Leyden, above) or `--mode NATIVE` to choose. Add `--dry-run` to print the commands instead of running them, and `--help` to see all options.
+If a native mole has been built, it's used automatically. Use `--jvm`, `--leyden` (see Leyden, above) or `--native` to choose. Add `--dry-run` to print the commands instead of running them, and `--help` to see all options.
 
 ### Leyden
 
 Leyden mode runs JVM moles with a JDK AOT cache ([JEP 483](https://openjdk.org/jeps/483) and successors, JDK 25), which Quarkus builds by recording a training run of the app. Build the mole with the `leyden` profile:
 
 ```
-./mvnw verify -pl mole -am -Dleyden
+./mvnw verify -pl mole-awt -am -Dleyden
 ```
 
 This packages the mole as an `aot-jar`, then runs `MoleTrainingIT` while the JVM records what the mole does: the `training` profile makes it a target that makes its entrance and then clicks itself, so the recording covers a whole mole's life. Quarkus then writes the cache to `mole/target/quarkus-app/app.aot`. The training run opens a window, so it needs a display (on a headless Linux box, use `xvfb-run`).
 
-Then launch with `--mode LEYDEN`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--mode JVM` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
+Then launch with `--leyden`. The cache only works on the exact JDK that built it, so run the controller with the same `java`. After a Leyden build, `--jvm` runs the same `aot-jar` without the cache, which Quarkus says is a little slower than its usual `fast-jar`; a normal build puts the `fast-jar` back.
 
 Filling the screen in mole apocalypse (25 moles), without clicking, on a 10-core Linux box with a virtual display (Xvfb):
 
@@ -183,13 +204,13 @@ The controller's `measure` command measures what a mole costs this machine, for 
 ```
 java -jar controller/target/quarkus-app/quarkus-run.jar measure            # every build not yet measured
 java -jar controller/target/quarkus-app/quarkus-run.jar measure --all      # measure everything again
-java -jar controller/target/quarkus-app/quarkus-run.jar measure --toolkit FFM --mode NATIVE,JVM
+java -jar controller/target/quarkus-app/quarkus-run.jar measure --ffm --native --jvm
 ```
 
 
 ## Notes
 
-- On macOS, native moles stay out of the Dock and don't steal focus, thanks to an Info.plist embedded at build time (the `macos` profile in `mole/pom.xml`).
+- On macOS, native moles stay out of the Dock and don't steal focus, thanks to an Info.plist embedded at build time (the `macos` profile in `mole-awt/pom.xml`).
 - The AWT moles haven't been tried on macOS yet. Native AWT on macOS needs GraalVM 25.1 or newer (pinned in `mise.toml`) and the Xcode Command Line Tools.
 - Moles float above other windows, and a click on one registers even when another app is active.
 - On Linux, AWT always talks to X11, so under Wayland the moles run through XWayland.

@@ -9,7 +9,7 @@ import picocli.CommandLine;
 @ApplicationScoped
 class CommandLineSetup {
 
-    /** Accept options such as {@code --mode leyden} in any case. */
+    /** Accept enum values such as {@code ON} or {@code on} in any case. */
     @Produces
     CommandLine commandLine(PicocliCommandLineFactory factory) {
         return factory.create().setCaseInsensitiveEnumValuesAllowed(true);

@@ -44,7 +44,7 @@ java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12
 *Then switch to the JVM, to feel the difference:*
 
 ```
-java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --mode JVM
+java -jar controller/target/quarkus-app/quarkus-run.jar launch --count 12 --jvm
 ```
 
 *Numbers to quote* (a mole starting and painting, on a 10-core Linux box): native about 20 ms, Leyden 123–132 ms,
@@ -66,11 +66,11 @@ java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run
 *Do:*
 1. Start native. Try to keep up. It will fill the screen in about **half a second to a second and a half**.
 2. Say it is unwinnable. TODO: your score.
-3. Run it again with `--mode JVM`: it takes **5.5–6.7 seconds** to fill the screen, so you have a fighting chance.
-4. If there is time, `--mode LEYDEN` (which needs `./mvnw verify -pl mole -am -Dleyden` first): about **2.6–2.8 seconds**.
+3. Run it again with `--jvm`: it takes **5.5–6.7 seconds** to fill the screen, so you have a fighting chance.
+4. If there is time, `--leyden` (which needs `./mvnw verify -pl mole-awt -am -Dleyden` first): about **2.6–2.8 seconds**.
 
 ```
-java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch --mode JVM
+java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar launch --jvm
 ```
 
 *The point:* TODO (suggested: the same code, three ways of running it: native, JVM and Leyden's ahead-of-time cache,

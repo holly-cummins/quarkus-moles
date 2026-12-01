@@ -25,7 +25,7 @@ public class MoleLauncher {
         NATIVE,
         JVM,
         /**
-         * On the JVM, with the AOT cache from a Leyden build of the mole ({@code ./mvnw verify -pl mole -am -Dleyden}). The
+         * On the JVM, with the AOT cache from a Leyden build of the mole ({@code ./mvnw verify -pl mole-awt -am -Dleyden}). The
          * cache only works with the exact JDK that built it, so run the controller on that JDK.
          */
         LEYDEN
@@ -34,7 +34,7 @@ public class MoleLauncher {
     /** The AWT mole, which is the one every game uses unless told otherwise. */
     static final Path NATIVE_EXECUTABLE = Toolkit.AWT.nativeExecutable();
     static final Path JAR = Toolkit.AWT.jar();
-    static final Path AOT_CACHE = Path.of("mole/target/quarkus-app/app.aot");
+    static final Path AOT_CACHE = Path.of("mole-awt/target/quarkus-app/app.aot");
 
     /**
      * Settings for a short-lived JVM that should paint as soon as it can. A mole lives for seconds and does little
@@ -264,11 +264,11 @@ public class MoleLauncher {
         };
         if (!Files.exists(needed)) {
             // A toolkit comparison mole needs the module it shares with the others built too, hence -am
-            String modules = toolkit == Toolkit.AWT ? "-pl mole" : "-pl " + toolkit.module() + " -am";
+            String modules = toolkit == Toolkit.AWT ? "-pl mole-awt" : "-pl " + toolkit.module() + " -am";
             throw new IllegalStateException("No " + needed + " for " + mode + " " + toolkit + " moles; build it with "
                     + "./mvnw " + switch (mode) {
                         case NATIVE -> "package " + modules + " -Dnative";
-                        case LEYDEN -> "verify -pl mole -am -Dleyden (the training run needs a display)";
+                        case LEYDEN -> "verify -pl mole-awt -am -Dleyden (the training run needs a display)";
                         default -> "package " + modules;
                     });
         }

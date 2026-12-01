@@ -90,8 +90,7 @@
                                         <argument>-jar</argument>
                                         <argument>${project.build.directory}/quarkus-app/quarkus-run.jar</argument>
                                         <argument>measure</argument>
-                                        <argument>--mode</argument>
-                                        <argument>NATIVE</argument>
+                                        <argument>--native</argument>
                                     </arguments>
                                 </configuration>
                             </execution>

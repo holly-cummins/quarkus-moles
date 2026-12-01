@@ -8,6 +8,7 @@ import io.smallrye.config.SmallRyeConfig;
 import io.vertx.core.Vertx;
 import jakarta.inject.Inject;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
@@ -70,15 +71,12 @@ public class LaunchCommand implements Runnable {
     private int screenWidth;
     private int screenHeight;
 
-    @Option(names = "--mode", defaultValue = "AUTO",
-            description = "How to run moles: ${COMPLETION-CANDIDATES} (default: ${DEFAULT-VALUE}, which picks native if it has been built)")
-    MoleLauncher.Mode mode;
+    /** --native, --jvm and --leyden, and --awt, --swt and --ffm. Without them: native if built, and moles.toolkit, or AWT for the games and FFM for molecam. */
+    @Mixin
+    MoleChoice choice;
 
-    @Option(names = "--toolkit",
-            description = "What the moles draw their windows with: ${COMPLETION-CANDIDATES}. Only AWT moles play the "
-                    + "games; the others show molecam's colours and nothing else (default: moles.toolkit, or AWT "
-                    + "for the games and FFM, the lightest, for molecam)")
-    Toolkit toolkit;
+    private MoleLauncher.Mode mode;
+    private Toolkit toolkit;
 
     @Option(names = "--borderless", description = "Remove window decorations, so tiles sit flush "
             + "(default: moles.borderless, which molecam sets)")
@@ -116,6 +114,8 @@ public class LaunchCommand implements Runnable {
 
     @Override
     public void run() {
+        mode = choice.mode();
+        toolkit = choice.toolkit();
         int[] screen = screenWidthOption != null && screenHeightOption != null ? null : Screen.size();
         screenWidth = screenWidthOption != null ? screenWidthOption : screen[0];
         screenHeight = screenHeightOption != null ? screenHeightOption : screen[1];

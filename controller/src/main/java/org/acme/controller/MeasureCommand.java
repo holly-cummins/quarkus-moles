@@ -5,6 +5,7 @@ import java.util.List;
 import io.vertx.core.Vertx;
 import jakarta.inject.Inject;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
 
 @Command(name = "measure", mixinStandardHelpOptions = true,
@@ -18,13 +19,9 @@ public class MeasureCommand implements Runnable {
     @Inject
     Vertx vertx;
 
-    @Option(names = "--toolkit", split = ",",
-            description = "Which toolkits to measure: ${COMPLETION-CANDIDATES} (default: all that are built)")
-    List<Toolkit> toolkits;
-
-    @Option(names = "--mode", split = ",",
-            description = "Which modes to measure: NATIVE, JVM, LEYDEN (default: all that are built)")
-    List<MoleLauncher.Mode> modes;
+    /** Any number of --native, --jvm and --leyden, and --awt, --swt and --ffm. Without them: all that are built. */
+    @Mixin
+    MoleChoice choice;
 
     @Option(names = "--all", description = "Measure again even builds that have a measurement")
     boolean all;
@@ -37,9 +34,10 @@ public class MeasureCommand implements Runnable {
             System.out.println("[mole-footprint] Not measuring moles: " + why + ". Launch will use its estimates.");
             return;
         }
-        List<Toolkit> toolkits = this.toolkits != null ? this.toolkits : List.of(Toolkit.values());
-        List<MoleLauncher.Mode> modes = this.modes != null ? this.modes
-                : List.of(MoleLauncher.Mode.NATIVE, MoleLauncher.Mode.JVM, MoleLauncher.Mode.LEYDEN);
+        List<Toolkit> toolkits = choice.toolkits().isEmpty() ? List.of(Toolkit.values()) : choice.toolkits();
+        List<MoleLauncher.Mode> modes = choice.modes().isEmpty()
+                ? List.of(MoleLauncher.Mode.NATIVE, MoleLauncher.Mode.JVM, MoleLauncher.Mode.LEYDEN)
+                : choice.modes();
         boolean any = false;
         for (Toolkit toolkit : toolkits) {
             for (MoleLauncher.Mode mode : modes) {

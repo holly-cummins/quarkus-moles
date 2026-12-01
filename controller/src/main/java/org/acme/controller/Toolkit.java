@@ -12,7 +12,7 @@ import java.util.Locale;
 public enum Toolkit {
 
     /** Java's own AWT, through quarkus-desktop-awt: on macOS every mole has its own Metal pipeline. */
-    AWT("mole"),
+    AWT("mole-awt"),
 
     /** SWT, through quarkus-desktop-swt: the platform's own widgets, with AppKit or GTK drawing the window. */
     SWT("mole-swt"),

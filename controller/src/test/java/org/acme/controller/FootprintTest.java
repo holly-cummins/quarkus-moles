@@ -16,7 +16,7 @@ class FootprintTest {
     void eachToolkitAndModeHasItsOwnMeasurement() {
         assertEquals(Path.of("mole-ffm/target/mole-footprint-native.properties"),
                 Footprint.file(Toolkit.FFM, MoleLauncher.Mode.NATIVE));
-        assertEquals(Path.of("mole/target/mole-footprint-leyden.properties"),
+        assertEquals(Path.of("mole-awt/target/mole-footprint-leyden.properties"),
                 Footprint.file(Toolkit.AWT, MoleLauncher.Mode.LEYDEN));
         assertEquals(Path.of("mole-swt/target/quarkus-app/quarkus-run.jar"),
                 Footprint.build(Toolkit.SWT, MoleLauncher.Mode.JVM));

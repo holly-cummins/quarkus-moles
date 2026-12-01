@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class ApocalypseCommandTest {
 
     @Test
-    @Launch({ "launch", "--dry-run", "--mode", "NATIVE", "--screen-width", "1920", "--screen-height", "1080" })
+    @Launch({ "launch", "--dry-run", "--native", "--screen-width", "1920", "--screen-height", "1080" })
     void startsWithTheBottomRowOfTargets(LaunchResult result) {
         List<String> lines = result.getOutputStream().stream().filter(line -> line.contains("-Dmole.id=")).toList();
         // The profile asks for 24 slots, a 6x4 grid, with 80% empty: 5 moles, all in the bottom row
