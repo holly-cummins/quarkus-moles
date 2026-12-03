@@ -162,14 +162,14 @@ public class LaunchCommand implements Runnable {
             int slots = count != null ? count : config.count().orElseGet(() -> game.showsVideo()
                     ? manyMoles(launcher, aspectRatio)
                     : 12);
-            if (game.showsVideo() && emptyPercent > 0 && emptyPercent < 100) {
+            if (game.showsVideo() && emptyPercent > 0 && emptyPercent < Percent.MAX) {
                 // Molecam's count is of moles, which is what the machine can take; the empty slots come on top, as
                 // finer slots for the moles to move into where the picture is interesting
-                slots = (int) Math.ceil(slots * 100.0 / (100 - emptyPercent));
+                slots = (int) Math.ceil(slots * (double) Percent.MAX / (Percent.MAX - emptyPercent));
             }
             int fillPercent = fill != null ? fill : config.fill();
-            if (fillPercent < 1 || fillPercent > 100) {
-                throw new IllegalArgumentException("--fill is a percentage of the screen, from 1 to 100, not " + fillPercent);
+            if (fillPercent < 1 || fillPercent > Percent.MAX) {
+                throw new IllegalArgumentException("--fill is a percentage of the screen, from 1 to " + Percent.MAX + ", not " + fillPercent);
             }
             grid = Grid.fit(slots, screenWidth, screenHeight, aspectRatio, gap != null ? gap : config.gap(),
                     gap != null ? gap : config.verticalGap().orElse(config.gap()), fillPercent);

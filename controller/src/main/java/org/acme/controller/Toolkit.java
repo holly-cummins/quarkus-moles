@@ -23,6 +23,9 @@ public enum Toolkit {
      */
     FFM("mole-ffm");
 
+    private static final int AWT_CAMERA_FPS = 15;
+    private static final int DEFAULT_CAMERA_FPS = 30;
+
     private final String module;
 
     Toolkit(String module) {
@@ -91,7 +94,7 @@ public enum Toolkit {
      * GPU. The others hardly touch the GPU, so they get 30, which is what most cameras do.
      */
     int defaultCameraFps() {
-        return this == AWT ? 15 : 30;
+        return this == AWT ? AWT_CAMERA_FPS : DEFAULT_CAMERA_FPS;
     }
 
     /** How many times a second, at most, molecam's colours go out by default; as fast as the camera for all but AWT. */

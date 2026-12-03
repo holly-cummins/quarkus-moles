@@ -12,11 +12,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.ToLongFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -317,7 +320,7 @@ public class CompareToolkits {
         while (System.nanoTime() < deadline) {
             try {
                 return up.get(500, TimeUnit.MILLISECONDS);
-            } catch (java.util.concurrent.TimeoutException e) {
+            } catch (TimeoutException e) {
                 if (availableMemory() < total * MIN_AVAILABLE_SHARE) {
                     return null;
                 }
@@ -360,11 +363,11 @@ public class CompareToolkits {
     }
 
     /** The process that composites the windows: WindowServer on macOS, the X server or Wayland compositor on Linux. */
-    private static java.util.Optional<ProcessHandle> windowServer() {
+    private static Optional<ProcessHandle> windowServer() {
         List<String> names = MAC ? List.of("WindowServer")
                 : List.of("Xorg", "Xvfb", "Xwayland", "gnome-shell", "kwin_wayland", "kwin_x11");
         for (String name : names) {
-            java.util.Optional<ProcessHandle> found = ProcessHandle.allProcesses()
+            Optional<ProcessHandle> found = ProcessHandle.allProcesses()
                     .filter(p -> p.info().command().map(c -> c.endsWith("/" + name)).orElse(false)).findFirst();
             if (found.isPresent()) {
                 return found;
@@ -374,12 +377,12 @@ public class CompareToolkits {
             // Another user's process, whose command the JDK may not see; ask ps
             try {
                 String pid = run("pgrep", "-x", "WindowServer").strip().split("\\s+")[0];
-                return pid.isEmpty() ? java.util.Optional.empty() : ProcessHandle.of(Long.parseLong(pid));
+                return pid.isEmpty() ? Optional.empty() : ProcessHandle.of(Long.parseLong(pid));
             } catch (IOException | InterruptedException | NumberFormatException e) {
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     private static long rssBytes(List<String> pids) {
@@ -559,7 +562,7 @@ public class CompareToolkits {
         return (bytes >= 0 ? "+" : "") + mb(bytes);
     }
 
-    private static long median(List<Sample> samples, java.util.function.ToLongFunction<Sample> value) {
+    private static long median(List<Sample> samples, ToLongFunction<Sample> value) {
         long[] values = samples.stream().mapToLong(value).sorted().toArray();
         return values.length == 0 ? 0 : values[values.length / 2];
     }

@@ -126,7 +126,7 @@ public class SwtGameMole {
         shell = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | SWT.DOUBLE_BUFFERED
                 | (borderless ? SWT.NO_TRIM : SWT.SHELL_TRIM));
         shell.setText("PID " + ProcessHandle.current().pid());
-        shell.setBackground(colour(BACKGROUND));
+        shell.setBackground(SwtColours.of(BACKGROUND));
         shell.setBounds(x, y, width, height);
         picture = loadPicture(display, target ? "/mole.png" : "/quarkus-hand-drawn.png");
         shell.addPaintListener(e -> paint(display, e.gc));
@@ -175,7 +175,7 @@ public class SwtGameMole {
             display.asyncExec(ColourFeed::ready);
         }
         Rectangle area = shell.getClientArea();
-        Color background = colour(entrance != null ? entrance.background() : BACKGROUND);
+        Color background = SwtColours.of(entrance != null ? entrance.background() : BACKGROUND);
         gc.setBackground(background);
         gc.fillRectangle(area);
         background.dispose();
@@ -194,7 +194,7 @@ public class SwtGameMole {
                     captionSize.height(), SWT.NORMAL);
         }
         gc.setTextAntialias(SWT.ON);
-        Color text = colour(TEXT);
+        Color text = SwtColours.of(TEXT);
         gc.setForeground(text);
         gc.setFont(captionFont);
         int captionHeight = gc.getFontMetrics().getHeight();
@@ -221,9 +221,5 @@ public class SwtGameMole {
         gc.drawImage(picture, 0, 0, source.width, source.height, spot.x(), spot.y(), spot.width(), spot.height());
         Area below = GameLayout.belowPicture(window, spot);
         return new Rectangle(below.x(), below.y(), below.width(), below.height());
-    }
-
-    private static Color colour(int rgb) {
-        return new Color(rgb >> 16 & 0xff, rgb >> 8 & 0xff, rgb & 0xff);
     }
 }

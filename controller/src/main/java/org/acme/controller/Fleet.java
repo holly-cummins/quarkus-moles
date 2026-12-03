@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * The running moles, playing a {@link Game}.
@@ -85,7 +86,7 @@ public class Fleet {
                 launch(tile, game.everyMoleIsATarget() || game.hasTargets() && tile.equals(target), false)
                         .orTimeout(READY_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                         .whenComplete((v, e) -> {
-                            if (e instanceof java.util.concurrent.TimeoutException) {
+                            if (e instanceof TimeoutException) {
                                 System.err.printf("Mole %d didn't say it was ready within %d s; starting the next anyway%n",
                                         tile.id(), READY_TIMEOUT_SECONDS);
                             }

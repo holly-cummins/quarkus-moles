@@ -85,7 +85,7 @@ public final class ColourFeed {
                 if (last) {
                     try {
                         if (filled == 3) {
-                            onColour.accept((message[2] & 0xff) << 16 | (message[1] & 0xff) << 8 | message[0] & 0xff);
+                            onColour.accept(Colours.rgb(message[2], message[1], message[0]));
                         } else if (filled == 4) {
                             onOffset.accept((short) (message[0] << 8 | message[1] & 0xff),
                                     (short) (message[2] << 8 | message[3] & 0xff));

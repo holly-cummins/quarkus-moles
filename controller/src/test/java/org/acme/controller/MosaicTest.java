@@ -3,7 +3,9 @@ package org.acme.controller;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,10 +20,10 @@ class MosaicTest {
     /** A grey frame, with these slots flickering between black and white from frame to frame. */
     private static byte[] frame(int number, int... busy) {
         byte[] frame = new byte[16 * 3];
-        java.util.Arrays.fill(frame, (byte) 128);
+        Arrays.fill(frame, (byte) 128);
         for (int slot : busy) {
             byte value = (byte) (number % 2 == 0 ? 0 : 255);
-            java.util.Arrays.fill(frame, slot * 3, slot * 3 + 3, value);
+            Arrays.fill(frame, slot * 3, slot * 3 + 3, value);
         }
         return frame;
     }
@@ -71,7 +73,7 @@ class MosaicTest {
         assertEquals(-1, mosaic.slot(11));
         // Slot 11 is empty now, and busy, so a mole moves in
         play(3, 11);
-        long in11 = java.util.stream.IntStream.range(0, 16).filter(m -> mosaic.slot(m) == 11).count();
+        long in11 = IntStream.range(0, 16).filter(m -> mosaic.slot(m) == 11).count();
         assertEquals(1, in11);
     }
 

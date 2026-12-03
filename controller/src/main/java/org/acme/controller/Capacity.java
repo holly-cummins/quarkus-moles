@@ -1,5 +1,6 @@
 package org.acme.controller;
 
+import com.sun.management.OperatingSystemMXBean;
 import java.lang.management.ManagementFactory;
 
 /**
@@ -33,7 +34,7 @@ public final class Capacity {
     /** The physical memory of the machine, or 0 if we can't tell. */
     static long physicalMemory() {
         try {
-            if (ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) {
+            if (ManagementFactory.getOperatingSystemMXBean() instanceof OperatingSystemMXBean os) {
                 return os.getTotalMemorySize();
             }
         } catch (RuntimeException | LinkageError e) {

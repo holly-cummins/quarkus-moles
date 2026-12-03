@@ -1,6 +1,7 @@
 package org.acme.controller;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
@@ -68,8 +69,8 @@ final class Mosaic implements Motion {
         slotOf = new int[slots];
         moleAt = new int[slots];
         interest = new double[slots];
-        java.util.Arrays.fill(moleAt, -1);
-        java.util.Arrays.fill(slotOf, -1);
+        Arrays.fill(moleAt, -1);
+        Arrays.fill(slotOf, -1);
         for (Tile tile : occupied) {
             slotOf[tile.id()] = tile.id();
             moleAt[tile.id()] = tile.id();

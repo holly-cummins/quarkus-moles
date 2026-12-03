@@ -9,6 +9,7 @@ import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SegmentAllocator;
 import java.lang.foreign.StructLayout;
 import java.lang.foreign.SymbolLookup;
 import java.util.List;
@@ -22,6 +23,9 @@ import java.util.Locale;
 final class Screen {
 
     /** What to assume when the screen can't be asked. */
+    /** Where a CGRect keeps its width and height: after the origin's two doubles, and then the width's. */
+    private static final long CG_RECT_WIDTH_OFFSET = 16;
+    private static final long CG_RECT_HEIGHT_OFFSET = 24;
     static final int[] FALLBACK = { 1920, 1080 };
 
     private static final StructLayout RECT = MemoryLayout.structLayout(JAVA_DOUBLE.withName("x"),
@@ -65,8 +69,8 @@ final class Screen {
                 .invokeExact();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment bounds = (MemorySegment) linker.downcallHandle(coreGraphics.findOrThrow("CGDisplayBounds"),
-                    RECT_OF_INT).invokeExact((java.lang.foreign.SegmentAllocator) arena, display);
-            return checked((int) bounds.get(JAVA_DOUBLE, 16), (int) bounds.get(JAVA_DOUBLE, 24));
+                    RECT_OF_INT).invokeExact((SegmentAllocator) arena, display);
+            return checked((int) bounds.get(JAVA_DOUBLE, CG_RECT_WIDTH_OFFSET), (int) bounds.get(JAVA_DOUBLE, CG_RECT_HEIGHT_OFFSET));
         }
     }
 

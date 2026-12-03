@@ -14,7 +14,9 @@ import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -44,6 +46,21 @@ final class Footprint {
     private static final long PAINTING_MILLIS = 3000;
     /** The colours change at most ten times a second, as {@link VideoFeed} sends them. */
     private static final long FRAME_MILLIS = 100;
+    /** Time allowed for the moles to shut down at the end of a round. */
+    private static final long SHUTDOWN_MILLIS = 2000;
+    private static final long MILLIS_PER_SECOND = 1000;
+    private static final double BYTES_PER_MB = 1024 * 1024.0;
+    private static final long BYTES_PER_KB = 1024;
+    /** Small borderless windows in a row along the top, like molecam's. */
+    private static final int WINDOW_WIDTH = 80;
+    private static final int WINDOW_HEIGHT = 45;
+    private static final int WINDOW_GAP = 10;
+    /** Available memory is read this many times, and the median taken. */
+    private static final int MEMORY_READINGS = 3;
+    private static final long MEMORY_READING_INTERVAL_MILLIS = 200;
+    /** Colours go round the wheel in steps of 60 degrees, each a clearly different colour. */
+    private static final int COLOUR_SECTORS = 6;
+    private static final int FULL_CHANNEL = 255;
 
     private Footprint() {
     }
@@ -110,12 +127,12 @@ final class Footprint {
             throws InterruptedException {
         String what = mode + " " + toolkit;
         System.out.printf("[mole-footprint] Measuring %s moles: %d rounds of %d, about %d s...%n", what, ROUNDS, MOLES,
-                ROUNDS * (SETTLE_MILLIS + PAINTING_MILLIS + 2000) / 1000);
+                ROUNDS * (SETTLE_MILLIS + PAINTING_MILLIS + SHUTDOWN_MILLIS) / MILLIS_PER_SECOND);
         try {
             OptionalLong bytes = measure(vertx, toolkit, mode);
             if (bytes.isPresent()) {
                 System.out.printf("[mole-footprint] A %s mole costs this machine about %.0f MB; written to %s%n", what,
-                        bytes.getAsLong() / 1048576.0, file(toolkit, mode));
+                        bytes.getAsLong() / BYTES_PER_MB, file(toolkit, mode));
             } else {
                 System.out.println("[mole-footprint] Other memory use drowned out the " + what
                         + " measurement; try again with less running.");
@@ -181,13 +198,12 @@ final class Footprint {
     private static long measureOnce(Vertx vertx, Toolkit toolkit, MoleLauncher.Mode mode)
             throws IOException, InterruptedException {
         long before = availableMemory();
-        // Small borderless windows in a row along the top, like molecam's
-        Grid grid = new Grid(MOLES, 1, 80, 45, 0, 0, 10);
+        Grid grid = new Grid(MOLES, 1, WINDOW_WIDTH, WINDOW_HEIGHT, 0, 0, WINDOW_GAP);
         VideoFeed feed = new VideoFeed(grid);
         int port;
         try {
             port = feed.listen(vertx, 0);
-        } catch (java.util.concurrent.ExecutionException e) {
+        } catch (ExecutionException e) {
             throw new IOException("couldn't serve the moles their colours: " + e.getCause().getMessage(), e);
         }
         List<MoleLauncher.Launched> moles = new ArrayList<>();
@@ -207,7 +223,7 @@ final class Footprint {
             colours = Thread.ofPlatform().daemon().name("mole-footprint-colours").start(() -> playColours(feed));
             Thread.sleep(PAINTING_MILLIS);
             return (before - availableMemory()) / MOLES;
-        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+        } catch (ExecutionException | TimeoutException e) {
             throw new IOException("the moles didn't all paint within " + READY_TIMEOUT_SECONDS + " s", e);
         } finally {
             if (colours != null) {
@@ -245,10 +261,10 @@ final class Footprint {
         byte[] pixels = new byte[MOLES * 3];
         for (int mole = 0; mole < MOLES; mole++) {
             // Six steps of 60 degrees round the wheel, each a clearly different colour
-            int sector = (frame + mole) % 6;
-            int red = sector == 0 || sector == 1 || sector == 5 ? 255 : 0;
-            int green = sector >= 1 && sector <= 3 ? 255 : 0;
-            int blue = sector >= 3 && sector <= 5 ? 255 : 0;
+            int sector = (frame + mole) % COLOUR_SECTORS;
+            int red = sector == 0 || sector == 1 || sector == 5 ? FULL_CHANNEL : 0;
+            int green = sector >= 1 && sector <= 3 ? FULL_CHANNEL : 0;
+            int blue = sector >= 3 && sector <= 5 ? FULL_CHANNEL : 0;
             pixels[mole * 3] = (byte) blue;
             pixels[mole * 3 + 1] = (byte) green;
             pixels[mole * 3 + 2] = (byte) red;
@@ -269,14 +285,14 @@ final class Footprint {
 
     /** The memory the system could give a new process without swapping, in bytes; the median of a few readings. */
     static long availableMemory() throws IOException, InterruptedException {
-        long[] readings = new long[3];
+        long[] readings = new long[MEMORY_READINGS];
         for (int i = 0; i < readings.length; i++) {
             readings[i] = os() == Os.LINUX ? linuxAvailable(Files.readString(Path.of("/proc/meminfo")))
                     : macAvailable(run("vm_stat"));
-            Thread.sleep(200);
+            Thread.sleep(MEMORY_READING_INTERVAL_MILLIS);
         }
         Arrays.sort(readings);
-        return readings[1];
+        return readings[MEMORY_READINGS / 2];
     }
 
     /** MemAvailable, the kernel's own estimate. */
@@ -285,7 +301,7 @@ final class Footprint {
         if (!m.find()) {
             throw new IllegalStateException("No MemAvailable in /proc/meminfo");
         }
-        return Long.parseLong(m.group(1)) * 1024;
+        return Long.parseLong(m.group(1)) * BYTES_PER_KB;
     }
 
     /**

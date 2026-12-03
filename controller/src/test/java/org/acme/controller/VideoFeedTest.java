@@ -11,6 +11,7 @@ import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 import io.vertx.core.Vertx;
@@ -43,7 +44,7 @@ class VideoFeedTest {
             try {
                 attempt.get(5, TimeUnit.SECONDS);
                 throw new AssertionError("Connected to a tile that doesn't exist");
-            } catch (java.util.concurrent.ExecutionException expected) {
+            } catch (ExecutionException expected) {
                 // Rejected
             }
         } finally {

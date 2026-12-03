@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -25,7 +26,7 @@ class RippleNodeTest {
         Spring.Tuning tuning = new Spring.Tuning(TILE, 300, 0.8, 4);
         for (int id = 0; id < SIZE * SIZE; id++) {
             int slot = id;
-            if (java.util.Arrays.stream(empty).anyMatch(e -> e == slot)) {
+            if (Arrays.stream(empty).anyMatch(e -> e == slot)) {
                 nodes.add(null);
                 continue;
             }

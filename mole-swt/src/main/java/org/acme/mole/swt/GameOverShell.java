@@ -5,7 +5,6 @@ import org.acme.mole.feed.GameOverLayout;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.KeyAdapter;
 import org.eclipse.swt.events.KeyEvent;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Point;
@@ -43,12 +42,12 @@ final class GameOverShell {
     static void open(Display display, Rectangle screen, String score, int overlayOpacity) {
         GameOverShell game = new GameOverShell(score);
         Shell overlay = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | SWT.NO_TRIM);
-        overlay.setBackground(colour(BACKGROUND));
+        overlay.setBackground(SwtColours.of(BACKGROUND));
         overlay.setBounds(screen);
         overlay.setAlpha(GameOverLayout.opacity(overlayOpacity) * 255 / 100);
 
         Shell card = new Shell(overlay, SWT.ON_TOP | SWT.NO_TRIM | SWT.DOUBLE_BUFFERED);
-        card.setBackground(colour(BACKGROUND));
+        card.setBackground(SwtColours.of(BACKGROUND));
         Area cardArea = GameOverLayout.card(new Area(screen.x, screen.y, screen.width, screen.height));
         card.setBounds(cardArea.x(), cardArea.y(), cardArea.width(), cardArea.height());
         card.addPaintListener(e -> game.paint(display, e.gc, card.getClientArea()));
@@ -90,13 +89,9 @@ final class GameOverShell {
         gc.setFont(scoreFont);
         Point scoreSize = gc.textExtent(score);
         int y = area.y + (area.height - title.y - scoreSize.y) / 2;
-        gc.setForeground(colour(HEADLINE));
+        gc.setForeground(SwtColours.of(HEADLINE));
         y = Texts.drawCentred(gc, TITLE, titleFont, area, y);
-        gc.setForeground(colour(TEXT));
+        gc.setForeground(SwtColours.of(TEXT));
         Texts.drawCentred(gc, score, scoreFont, area, y);
-    }
-
-    private static Color colour(int rgb) {
-        return new Color(rgb >> 16 & 0xff, rgb >> 8 & 0xff, rgb & 0xff);
     }
 }

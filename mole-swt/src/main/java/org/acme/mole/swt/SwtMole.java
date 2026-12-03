@@ -9,7 +9,6 @@ import jakarta.inject.Singleton;
 import org.acme.mole.feed.ColourFeed;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
@@ -58,7 +57,7 @@ public class SwtMole {
         // ON_TOP: float above other apps' windows. NO_FOCUS: don't take keyboard focus from whatever the user is doing.
         shell = new Shell(display, SWT.ON_TOP | SWT.NO_FOCUS | (borderless ? SWT.NO_TRIM : SWT.SHELL_TRIM));
         shell.setText("PID " + ProcessHandle.current().pid());
-        shell.setBackground(colour(ColourFeed.BACKGROUND));
+        shell.setBackground(SwtColours.of(ColourFeed.BACKGROUND));
         shell.setBounds(x, y, width, height);
         shell.addPaintListener(e -> {
             if (!painted) {
@@ -71,7 +70,7 @@ public class SwtMole {
         videoUrl.ifPresent(url -> ColourFeed.connect(URI.create(url),
                 rgb -> display.asyncExec(() -> {
                     if (!shell.isDisposed()) {
-                        shell.setBackground(colour(rgb));
+                        shell.setBackground(SwtColours.of(rgb));
                     }
                 }),
                 (dx, dy) -> display.asyncExec(() -> {
@@ -85,9 +84,5 @@ public class SwtMole {
                         shell.close();
                     }
                 })));
-    }
-
-    private static Color colour(int rgb) {
-        return new Color(rgb >> 16 & 0xff, rgb >> 8 & 0xff, rgb & 0xff);
     }
 }

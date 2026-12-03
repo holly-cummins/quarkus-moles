@@ -47,6 +47,8 @@ public class MoleLauncher {
             "-XX:-UsePerfData");
 
     /** What a mole prints on its own line once it has painted its window. */
+    /** Enough to read a mole's output; a hundred moles' readers shouldn't each reserve a megabyte. */
+    private static final long OUTPUT_READER_STACK_BYTES = 256 << 10;
     static final String READY = "mole-ready";
 
     /**
@@ -83,7 +85,7 @@ public class MoleLauncher {
     public MoleLauncher(Toolkit toolkit, Mode mode, boolean borderless, int windowSize, int videoPort, boolean video,
             List<String> profiles) {
         this(toolkit, mode, borderless, windowSize, videoPort, video, profiles, false);
-        if (windowSize < 1 || windowSize > 100) {
+        if (windowSize < 1 || windowSize > Percent.MAX) {
             throw new IllegalArgumentException("The window size is a percentage of the tile, from 1 to 100, not "
                     + windowSize);
         }
@@ -110,7 +112,7 @@ public class MoleLauncher {
      * whose output is thrown away.
      */
     static MoleLauncher forMeasuring(Toolkit toolkit, Mode mode, int videoPort) {
-        return new MoleLauncher(toolkit, mode, true, 100, videoPort, true, List.of(), true);
+        return new MoleLauncher(toolkit, mode, true, Percent.MAX, videoPort, true, List.of(), true);
     }
 
     public Mode mode() {
@@ -194,7 +196,7 @@ public class MoleLauncher {
      */
     private static CompletableFuture<Void> watchForReady(Process mole, CompletableFuture<Void> painted, boolean quiet) {
         CompletableFuture<Void> ready = new CompletableFuture<>();
-        Thread.ofPlatform().daemon().stackSize(256 << 10).name("mole-output-" + mole.pid()).start(() -> {
+        Thread.ofPlatform().daemon().stackSize(OUTPUT_READER_STACK_BYTES).name("mole-output-" + mole.pid()).start(() -> {
             try (BufferedReader output = mole.inputReader()) {
                 for (String line = output.readLine(); line != null; line = output.readLine()) {
                     if (line.equals(READY)) {

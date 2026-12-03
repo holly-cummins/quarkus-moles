@@ -1,5 +1,6 @@
 package org.acme.controller;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.graalvm.nativeimage.hosted.Feature;
@@ -16,7 +17,7 @@ public final class ForeignCalls implements Feature {
     public void duringSetup(DuringSetupAccess access) {
         Stream.of(Pointer.CoreGraphicsPointer.DOWNCALLS, Pointer.X11Pointer.DOWNCALLS, Screen.DOWNCALLS,
                 EscapeKey.CoreGraphicsKey.DOWNCALLS, EscapeKey.X11Key.DOWNCALLS)
-                .flatMap(java.util.List::stream).distinct()
+                .flatMap(List::stream).distinct()
                 .forEach(RuntimeForeignAccess::registerForDowncall);
     }
 }

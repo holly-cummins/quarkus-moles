@@ -21,7 +21,7 @@ public record Grid(int columns, int rows, int tileWidth, int tileHeight, int lef
      * copy of the screen. With an aspect ratio of 1, the tiles are square, and the grid's shape follows the screen.
      */
     public static Grid fit(int count, int screenWidth, int screenHeight, double aspectRatio, int gap) {
-        return fit(count, screenWidth, screenHeight, aspectRatio, gap, 100);
+        return fit(count, screenWidth, screenHeight, aspectRatio, gap, Percent.MAX);
     }
 
     /** As {@link #fit(int, int, int, double, int)}, in the middle {@code fillPercent} of the screen each way. */
@@ -32,8 +32,8 @@ public record Grid(int columns, int rows, int tileWidth, int tileHeight, int lef
     /** As {@link #fit(int, int, int, double, int, int)}, with a different gap between rows than between columns. */
     public static Grid fit(int count, int screenWidth, int screenHeight, double aspectRatio, int gap, int verticalGap,
             int fillPercent) {
-        int areaWidth = screenWidth * fillPercent / 100;
-        int areaHeight = screenHeight * fillPercent / 100;
+        int areaWidth = Percent.of(screenWidth, fillPercent);
+        int areaHeight = Percent.of(screenHeight, fillPercent);
         Grid grid = fitArea(count, areaWidth, areaHeight, aspectRatio, gap, verticalGap);
         return new Grid(grid.columns, grid.rows, grid.tileWidth, grid.tileHeight,
                 grid.left + (screenWidth - areaWidth) / 2, grid.top + (screenHeight - areaHeight) / 2, grid.gap,

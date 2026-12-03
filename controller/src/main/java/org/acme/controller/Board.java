@@ -47,12 +47,12 @@ public class Board {
         if (slots.isEmpty()) {
             throw new IllegalArgumentException("Need at least one slot");
         }
-        if (sparseness < 0 || sparseness > 100) {
-            throw new IllegalArgumentException("Sparseness is a percentage, from 0 to 100, not " + sparseness);
+        if (sparseness < 0 || sparseness > Percent.MAX) {
+            throw new IllegalArgumentException("Sparseness is a percentage, from 0 to " + Percent.MAX + ", not " + sparseness);
         }
         this.placement = placement;
         this.random = random;
-        int filled = (int) Math.max(1, slots.size() - Math.round(slots.size() * sparseness / 100.0));
+        int filled = (int) Math.max(1, slots.size() - Math.round(slots.size() * sparseness / (double) Percent.MAX));
         List<Tile> order = new ArrayList<>(slots);
         Collections.shuffle(order, random);
         if (placement == Placement.BOTTOM_UP) {

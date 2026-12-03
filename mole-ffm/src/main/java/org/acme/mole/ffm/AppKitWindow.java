@@ -18,6 +18,8 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.util.List;
 
+import org.acme.mole.feed.Colours;
+
 /**
  * A window on macOS, through AppKit: a borderless (or titled) {@code NSWindow} whose background colour AppKit fills by
  * itself, so the mole never draws, and makes no Metal pipeline of its own as Java2D does.
@@ -267,8 +269,8 @@ final class AppKitWindow implements NativeWindow {
 
     /** An autoreleased NSColor. */
     private MemorySegment colour(int rgb) throws Throwable {
-        return (MemorySegment) sendColour.invokeExact(nsColor, colorWithSrgb, (rgb >> 16 & 0xff) / 255.0,
-                (rgb >> 8 & 0xff) / 255.0, (rgb & 0xff) / 255.0, 1.0);
+        return (MemorySegment) sendColour.invokeExact(nsColor, colorWithSrgb, Colours.red(rgb) / 255.0,
+                Colours.green(rgb) / 255.0, Colours.blue(rgb) / 255.0, 1.0);
     }
 
     private MemorySegment objcClass(String name) throws Throwable {

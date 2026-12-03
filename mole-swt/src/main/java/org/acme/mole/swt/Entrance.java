@@ -43,7 +43,7 @@ final class Entrance {
         int centreX = area.x + area.width / 2;
         int centreY = area.y + area.height / 2;
         int rgb = animation.rippleColour();
-        Color colour = new Color(rgb >> 16 & 0xff, rgb >> 8 & 0xff, rgb & 0xff);
+        Color colour = SwtColours.of(rgb);
         gc.setAntialias(SWT.ON);
         gc.setForeground(colour);
         for (EntranceAnimation.Ring ring : animation.rings(area.width, area.height)) {

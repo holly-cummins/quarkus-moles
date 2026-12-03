@@ -84,7 +84,7 @@ public class Camera {
 
     /** How to install ffmpeg on this OS. */
     static String installHint() {
-        String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (os.contains("mac")) {
             return "Install it with 'brew install ffmpeg', and make sure it is on the PATH.";
         }
@@ -126,6 +126,7 @@ public class Camera {
     private static final List<String> PREFERRED_PIXEL_FORMATS = List.of("uyvy422", "yuyv422", "nv12", "yuv420p", "mjpeg");
     /** The most times we'll change the camera's input options and try again. */
     private static final int MAX_ATTEMPTS = 3;
+    private static final long ERROR_READER_JOIN_MILLIS = 2000;
 
     /*
      * Cameras differ wildly (a Mac camera that only does 30.00003 fps rather than 29.97, or one with no default pixel
@@ -252,7 +253,7 @@ public class Camera {
                     reason = "Lost the camera: " + e.getMessage();
                 }
                 try {
-                    errors.join(2000);
+                    errors.join(ERROR_READER_JOIN_MILLIS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
