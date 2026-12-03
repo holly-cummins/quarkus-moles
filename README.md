@@ -13,11 +13,19 @@ A demo of Quarkus's fast start-up speed and lean footprint: how many Quarkus app
 java -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
+https://github.com/user-attachments/assets/c2d74354-6410-4299-8adf-193a66d887e9
+
 ### Play Mole Apocalypse
 
 ```
 java -Dquarkus.profile=apocalypse -jar controller/target/quarkus-app/quarkus-run.jar
 ```
+
+https://github.com/user-attachments/assets/0633b24e-49bc-4e44-a4bd-7fad043b988c
+
+
+
+
 
 Try to destroy the moles before they fill the screen – it's hard. Native moles are the hardest, because they start the fastest. Add `--leyden` or `--jvm` to slow them down and make it easier.
 
@@ -32,6 +40,10 @@ java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.ja
 ```
 
 Every pixel is a process. The number of pixels is tuned to the available resources.
+
+
+https://github.com/user-attachments/assets/7672737d-c6a3-4363-bc6a-2e8a31b1cfef
+
 
 ## Command-line options
 
