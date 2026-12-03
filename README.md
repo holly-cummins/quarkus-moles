@@ -39,7 +39,7 @@ Then launch:
 java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.jar
 ```
 
-Every pixel is a process. The number of pixels is tuned to the available resources.
+Every pixel is a process – not just any process, but a full Quarkus application. The number of pixels is tuned to the available resources.
 
 
 https://github.com/user-attachments/assets/7672737d-c6a3-4363-bc6a-2e8a31b1cfef
