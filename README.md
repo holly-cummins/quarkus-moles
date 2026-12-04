@@ -29,16 +29,6 @@ https://github.com/user-attachments/assets/0633b24e-49bc-4e44-a4bd-7fad043b988c
 
 Try to destroy the moles before they fill the screen – it's hard. Native moles are the hardest, because they start the fastest. Add `--leyden` or `--jvm` to slow them down and make it easier.
 
-### Play multiplayer Mole Apocalypse
-
-Each mole shows a QR code. Whoever scans it gets a "Hello from Quarkus" page, and that mole closes. All the QR codes go through one [ngrok](https://ngrok.com) tunnel, which only the ngrok extension's dev mode can start, so run the controller in dev mode, with the `multiplayer` module added (`-Pmultiplayer`). You need the `ngrok` CLI's auth token (`quarkus.ngrok.auth-token`, or `ngrok config add-authtoken`), and SWT moles (the default):
-
-```
-./mvnw quarkus:dev -pl controller -Pmultiplayer -Dquarkus.profile=apocalypse,multiplayer -Dquarkus.args=launch
-```
-
-The first mole waits for the tunnel, so it can take a few seconds. Without `-Pmultiplayer` nothing changes: the web server, ngrok and ZXing are never in the controller or the moles (a mole only fetches a PNG).
-
 ### Try out the MoleCam
 
 Install [ffmpeg](https://ffmpeg.org), for example, with `brew install ffmpeg`.
@@ -91,7 +81,6 @@ The repo has two main Quarkus applications:
 | `mole-swt` | An SWT window (with `quarkus-desktop-swt`). |
 | `mole-ffm` | No toolkit: it calls AppKit on macOS, or Xlib on Linux, itself, with Java's Foreign Function and Memory API. This is a more restricted mole. |
 | `mole-feed` | Common mole utilities. |
-| `multiplayer` | Optional. Web server, ngrok tunnel and QR codes (ZXing) for multiplayer. Nothing depends on it; `-Pmultiplayer` adds it to the controller. |
 
 
 If a native mole has been built it is used automatically; add `--jvm` (or `--leyden`) to compare. Press Ctrl-C in the terminal to stop the controller, which closes every mole; if the moles cover the terminal, see [When the moles cover the screen](#when-the-moles-cover-the-screen). 

@@ -11,7 +11,6 @@
         <module>mole-feed</module>
         <module>mole-swt</module>
         <module>mole-ffm</module>
-        <module>multiplayer</module>
         <module>controller</module>
     </modules>
 
@@ -28,8 +27,6 @@
         <quarkus.platform.group-id>io.quarkus</quarkus.platform.group-id>
         <quarkus.platform.version>4.0.0</quarkus.platform.version>
         <quarkus-desktop.version>1.0.0</quarkus-desktop.version>
-        <quarkus-ngrok.version>4.0.1</quarkus-ngrok.version>
-        <quarkus-zxing.version>4.0.0</quarkus-zxing.version>
         <skipITs>true</skipITs>
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
     </properties>
@@ -52,16 +49,6 @@
                 <groupId>io.quarkiverse.desktop</groupId>
                 <artifactId>quarkus-desktop-swt</artifactId>
                 <version>${quarkus-desktop.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.ngrok</groupId>
-                <artifactId>quarkus-ngrok</artifactId>
-                <version>${quarkus-ngrok.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>io.quarkiverse.barcode</groupId>
-                <artifactId>quarkus-zxing</artifactId>
-                <version>${quarkus-zxing.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

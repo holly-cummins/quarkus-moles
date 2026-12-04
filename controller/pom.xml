@@ -56,17 +56,6 @@
     </build>
     <profiles>
         <profile>
-            <!-- Multiplayer's web server and ngrok are only in the controller when asked for, so no other game carries them -->
-            <id>multiplayer</id>
-            <dependencies>
-                <dependency>
-                    <groupId>org.acme</groupId>
-                    <artifactId>multiplayer</artifactId>
-                    <version>${project.version}</version>
-                </dependency>
-            </dependencies>
-        </profile>
-        <profile>
             <!--
                 After a native build, measure how much memory each native mole costs this machine, for launch's default
                 mole count: the controller's measure command, run from the repository root. It runs even with
