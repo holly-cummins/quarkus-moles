@@ -1,8 +1,10 @@
 package org.acme.mole.swt;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
@@ -96,8 +98,14 @@ public class SwtGameMole {
     @ConfigProperty(name = "mole.spawned-at")
     Optional<Long> spawnedAtMicros;
 
+    /** Where to fetch this mole's QR code, in multiplayer: a player who scans it closes the mole. */
+    @ConfigProperty(name = "mole.qr-url")
+    Optional<String> qrUrl;
+
     @Inject
     EntranceConfig entranceConfig;
+
+    private Image qr;
 
     private OptionalDouble quarkusMillis = OptionalDouble.empty();
     private Shell shell;
@@ -167,12 +175,41 @@ public class SwtGameMole {
         }
     }
 
+    /**
+     * Fetches the QR code once the mole has painted, so it doesn't hold up the mole's start-up, and draws it when it
+     * arrives. Without one (the server isn't there) the mole is as usual, with a gap where the code would be.
+     */
+    private void fetchQr(Display display, String url) {
+        Thread.ofVirtual().start(() -> {
+            byte[] png;
+            try {
+                HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
+                // The server waits for ngrok's tunnel, so the first moles may wait for it
+                connection.setConnectTimeout(2000);
+                connection.setReadTimeout(65_000);
+                try (InputStream in = connection.getInputStream()) {
+                    png = in.readAllBytes();
+                }
+            } catch (IOException | RuntimeException e) {
+                System.err.println("No QR code for this mole: " + e.getMessage());
+                return;
+            }
+            display.asyncExec(() -> {
+                if (!shell.isDisposed()) {
+                    qr = new Image(display, new ByteArrayInputStream(png));
+                    shell.redraw();
+                }
+            });
+        });
+    }
+
     private void paint(Display display, GC gc) {
         if (lines == null) {
             // Measure first, so the time doesn't include the font sizing below
             lines = GameLayout.lines(quarkusMillis, GameLayout.millisSinceLaunch(spawnedAtMicros));
             // Once this paint is done; asyncExec runs after the current event
             display.asyncExec(ColourFeed::ready);
+            qrUrl.ifPresent(url -> display.asyncExec(() -> fetchQr(display, url)));
         }
         Rectangle area = shell.getClientArea();
         Color background = SwtColours.of(entrance != null ? entrance.background() : BACKGROUND);
@@ -183,6 +220,10 @@ public class SwtGameMole {
             entrance.paint(gc, area);
         }
         area = drawPicture(gc, area);
+        if (qrUrl.isPresent()) {
+            // Room is kept for the code from the start, so the text doesn't change size when it arrives
+            area = drawQr(gc, area);
+        }
         if (timeFont == null) {
             // Each line is a caption above a time; give the times most of the height
             Area text = new Area(area.x, area.y, area.width, area.height);
@@ -222,4 +263,21 @@ public class SwtGameMole {
         Area below = GameLayout.belowPicture(window, spot);
         return new Rectangle(below.x(), below.y(), below.width(), below.height());
     }
+
+    /**
+     * Draws the QR code, if it has arrived, as large as fits in the bottom of the area, and returns the area above it.
+     */
+    private Rectangle drawQr(GC gc, Rectangle area) {
+        int side = Math.min(area.width, area.height * 3 / 5);
+        int x = area.x + (area.width - side) / 2;
+        int y = area.y + area.height - side;
+        if (qr != null) {
+            Rectangle source = qr.getBounds();
+            // Sharp edges, so the code scans
+            gc.setInterpolation(SWT.NONE);
+            gc.drawImage(qr, 0, 0, source.width, source.height, x, y, side, side);
+        }
+        return new Rectangle(area.x, area.y, area.width, area.height - side);
+    }
+
 }

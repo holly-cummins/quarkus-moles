@@ -150,6 +150,20 @@ public class LaunchCommand implements Runnable {
         } catch (IllegalArgumentException e) {
             throw new ParameterException(spec.commandLine(), e.getMessage());
         }
+        if (config.multiplayer()) {
+            try {
+                Class.forName("org.acme.multiplayer.JoinResource");
+            } catch (ClassNotFoundException e) {
+                throw new ParameterException(spec.commandLine(), "Multiplayer needs the multiplayer module, and ngrok, "
+                        + "which only runs in dev mode: ./mvnw quarkus:dev -pl controller -Pmultiplayer "
+                        + "-Dquarkus.profile=apocalypse,multiplayer -Dquarkus.args=launch");
+            }
+            try {
+                launcher.multiplayer(smallRyeConfig.getOptionalValue("quarkus.http.port", Integer.class).orElse(8080));
+            } catch (IllegalArgumentException e) {
+                throw new ParameterException(spec.commandLine(), e.getMessage());
+            }
+        }
         int cameraFps = fps != null ? fps : config.camera().fps().orElse(launcher.toolkit().defaultCameraFps());
         // Never faster than the camera: there would be nothing new to send
         int colourFps = Math.min(cameraFps,

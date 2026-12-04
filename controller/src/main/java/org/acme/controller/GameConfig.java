@@ -65,6 +65,13 @@ public interface GameConfig {
     @WithDefault("100")
     int fill();
 
+    /**
+     * Whether each mole shows a QR code that closes it when scanned; set by the {@code multiplayer} profile. It needs
+     * the controller built with {@code -Pmultiplayer}, and running in dev mode.
+     */
+    @WithDefault("false")
+    boolean multiplayer();
+
     /** The port the controller serves molecam's video on, for the moles to connect to. Only this machine can connect. */
     @WithDefault("8765")
     int videoPort();

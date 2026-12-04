@@ -69,6 +69,7 @@ public class MoleLauncher {
     private final boolean borderless;
     private final int windowSize;
     private Map<String, Object> distributedRipple = Map.of();
+    private int joinPort = -1;
     private final int videoPort;
     private final boolean video;
     private final List<String> profiles;
@@ -151,9 +152,20 @@ public class MoleLauncher {
         distributedRipple = properties;
     }
 
+    /** Has each mole fetch its QR code from the multiplayer server on this machine's port; only SWT moles show it. */
+    public void multiplayer(int httpPort) {
+        if (toolkit != Toolkit.SWT) {
+            throw new IllegalArgumentException("Only SWT moles show a QR code: use --swt");
+        }
+        joinPort = httpPort;
+    }
+
     public List<String> command(Tile tile, boolean target, boolean replacement, long spawnedAtMicros) {
         Map<String, Object> properties = geometry(tile.shrunk(windowSize));
         properties.putAll(distributedRipple);
+        if (joinPort >= 0) {
+            properties.put("mole.qr-url", "http://127.0.0.1:" + joinPort + "/qr/" + tile.id());
+        }
         properties.put("mole.borderless", borderless);
         properties.put("mole.target", target);
         properties.put("mole.replacement", replacement);
