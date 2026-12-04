@@ -53,7 +53,8 @@ java -Dquarkus.profile=molecam -jar controller/target/quarkus-app/quarkus-run.ja
 
 *Do:*
 1. Wait for the picture to fill in. Every mole is a process, a window and a colour, the average of its part of the webcam picture.
-2. Wave at the camera; move the pointer over the picture and watch the ripple.
+2. Wave at the camera.
+3. Move the pointer over the picture and watch the ripple.
 3. Say how many moles there are. The controller prints it, and it works out as many as the machine can take; the upper limit is the OS's 1020 window cap.
 
 *A good aside:* the full AWT mole costs a Mac a lot of GPU memory per window, so
